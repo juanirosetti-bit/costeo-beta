@@ -59,7 +59,7 @@ export default function Uploads({ businessId, data, reload, goTo }: {
       const { error: stErr } = await sb.storage.from("uploads").upload(path, blob, { contentType: blob.type || "image/jpeg" });
       if (stErr) throw stErr;
       await sb.from("uploads").update({ storage_path: path }).eq("id", up.id);
-      setBusy(kind === "menu" ? "Leyendo tu carta y armando recetas… (puede tardar hasta un minuto)" : "Leyendo el ticket…");
+      setBusy(kind === "menu" ? "Leyendo tu carta y armando recetas… (tarda 1 o 2 minutos, no cierres la página)" : "Leyendo el ticket…");
       const { data: res, error: fnErr } = await sb.functions.invoke("parse-upload", { body: { upload_id: up.id } });
       if (fnErr) {
         let code = "";

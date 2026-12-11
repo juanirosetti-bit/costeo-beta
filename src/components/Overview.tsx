@@ -6,6 +6,7 @@ import {
 import type { BusinessData } from "@/lib/useBusinessData";
 import { money, pct } from "@/lib/format";
 import { CostBar, Kpi, Ring } from "@/components/ui/Kpi";
+import { incompleteRecipes } from "@/lib/incomplete";
 
 const unitCost = (i: { purchase_price: number; purchase_qty: number; waste_pct: number }) =>
   i.purchase_qty > 0 ? i.purchase_price / i.purchase_qty / Math.max(0.05, 1 - (i.waste_pct || 0) / 100) : 0;
@@ -16,7 +17,9 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
   const dishes = data.recipes.filter((r) => !r.is_subrecipe);
 
   const m = useMemo(() => {
-    const rows = data.margins.filter((x) => x.channel_id === channelId);
+    const incomplete = incompleteRecipes(data);
+    const ok = data.margins.filter((x) => !incomplete.has(x.recipe_id));
+    const rows = ok.filter((x) => x.channel_id === channelId);
     const priced = rows.filter((r) => r.food_cost_pct != null);
     const target = rows[0]?.target_food_cost_pct ?? 30;
     const avgFood = priced.length ? priced.reduce((s, r) => s + Number(r.food_cost_pct), 0) / priced.length : null;
@@ -25,7 +28,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
     const ranked = [...priced].sort((a, b) => Number(b.profit_per_unit) - Number(a.profit_per_unit));
 
     // Alerts across every channel
-    const alerts = data.margins
+    const alerts = ok
       .filter((r) => r.food_cost_pct != null && (Number(r.profit_per_unit) < 0 || Number(r.food_cost_pct) > r.target_food_cost_pct + 8))
       .sort((a, b) => Number(a.profit_per_unit) - Number(b.profit_per_unit)).slice(0, 6);
 
@@ -60,7 +63,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
 
     // Channel comparison: avg profit per dish
     const perChannel = data.channels.map((c) => {
-      const rs = data.margins.filter((x) => x.channel_id === c.id && x.food_cost_pct != null);
+      const rs = ok.filter((x) => x.channel_id === c.id && x.food_cost_pct != null);
       return { id: c.id, name: c.name, commission: c.commission_pct, profit: rs.length ? rs.reduce((s, r) => s + Number(r.profit_per_unit ?? 0), 0) / rs.length : 0 };
     });
     const maxProfit = Math.max(1, ...perChannel.map((c) => Math.abs(c.profit)));
@@ -68,7 +71,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
     const fresh = data.ingredients.filter((i) => i.purchase_price > 0 && now - new Date(i.price_updated_at).getTime() < 30 * 864e5).length;
     const missing = data.ingredients.filter((i) => !i.purchase_price).length;
 
-    return { rows, priced, target, avgFood, avgProfit, red, ranked, alerts, moves, heavy, perChannel, maxProfit, fresh, missing };
+    return { incompleteCount: dishes.filter((d) => incomplete.has(d.id)).length, rows, priced, target, avgFood, avgProfit, red, ranked, alerts, moves, heavy, perChannel, maxProfit, fresh, missing };
   }, [data, channelId, dishes, now]);
 
   if (!dishes.length) return <Onboarding hasIngredients={data.ingredients.length > 0} goTo={goTo} />;
@@ -87,6 +90,17 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
           </button>
         ))}
       </div>
+
+      {m.incompleteCount > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+          <AlertTriangle className="h-5 w-5 shrink-0" />
+          <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">{m.incompleteCount} plato{m.incompleteCount > 1 ? "s" : ""} todavía no tienen costo</span> porque faltan precios de insumos. Subí un ticket o cargalos a mano y aparecen acá.</p>
+          <div className="flex gap-2">
+            <button className="btn" onClick={() => goTo("subir")}><Camera className="h-4 w-4" />Subir ticket</button>
+            <button className="btn-ghost" onClick={() => goTo("insumos")}>Cargar a mano</button>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Kpi icon={Gauge} label="Food cost promedio" value={pct(m.avgFood == null ? null : Math.round(m.avgFood))} tone={foodTone}

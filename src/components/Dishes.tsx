@@ -4,6 +4,7 @@ import { AlertTriangle, Camera, PencilLine, Search, UtensilsCrossed } from "luci
 import type { BusinessData } from "@/lib/useBusinessData";
 import { money, pct } from "@/lib/format";
 import { CostBar, StatusPill } from "@/components/ui/Kpi";
+import { incompleteRecipes } from "@/lib/incomplete";
 
 type Sort = "food" | "profit" | "name";
 
@@ -13,14 +14,16 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
   const [sort, setSort] = useState<Sort>("food");
   const missingPrices = data.ingredients.filter((i) => !i.purchase_price);
   const dishes = data.recipes.filter((r) => !r.is_subrecipe);
+  const incomplete = useMemo(() => incompleteRecipes(data), [data]);
 
   const rows = useMemo(() => {
-    const list = data.margins.filter((m) => m.channel_id === channelId && m.name.toLowerCase().includes(q.toLowerCase()));
+    const list = data.margins.filter((m) => m.channel_id === channelId && m.name.toLowerCase().includes(q.toLowerCase()))
+      .map((m) => incomplete.has(m.recipe_id) ? { ...m, unit_cost: null as unknown as number, profit_per_unit: null, food_cost_pct: null, suggested_price: null as unknown as number, missing: true } : { ...m, missing: false });
     return list.sort((a, b) =>
       sort === "name" ? a.name.localeCompare(b.name)
         : sort === "profit" ? Number(a.profit_per_unit ?? 1e12) - Number(b.profit_per_unit ?? 1e12)
           : Number(b.food_cost_pct ?? -1) - Number(a.food_cost_pct ?? -1));
-  }, [data.margins, channelId, q, sort]);
+  }, [data.margins, channelId, q, sort, incomplete]);
 
   if (!dishes.length) {
     return (
@@ -70,8 +73,8 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
       </div>
 
       {/* Desktop table */}
-      <div className="card hidden overflow-hidden p-0 md:block">
-        <table className="w-full text-sm">
+      <div className="card hidden overflow-x-auto p-0 md:block">
+        <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-muted">
             <tr>
               <th className="px-5 py-3 font-semibold">Plato</th>
@@ -86,14 +89,14 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
           <tbody className="divide-y divide-line">
             {rows.map((r) => (
               <tr key={r.recipe_id} className="transition hover:bg-stone-50/70">
-                <td className="px-5 py-3.5"><p className="font-semibold">{r.name}</p><p className="text-xs text-muted">{r.category || "Sin categoría"}</p></td>
+                <td className="min-w-44 px-5 py-3.5"><p className="font-semibold">{r.name}</p><p className="text-xs text-muted">{r.category || "Sin categoría"}</p></td>
                 <td className="tabular px-3 text-right">{money(r.unit_cost)}</td>
                 <td className="tabular px-3 text-right">{money(r.channel_price)}</td>
                 <td className={`tabular px-3 text-right font-bold ${Number(r.profit_per_unit) < 0 ? "text-rose-700" : ""}`}>{money(r.profit_per_unit)}</td>
                 <td className="px-3"><div className="flex items-center gap-2"><CostBar value={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} />
                   <span className="tabular w-10 text-right text-xs font-semibold">{pct(r.food_cost_pct == null ? null : Math.round(Number(r.food_cost_pct)))}</span></div></td>
                 <td className="tabular px-3 text-right font-semibold text-brand">{money(r.suggested_price)}</td>
-                <td className="px-5"><StatusPill food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} /></td>
+                <td className="px-5"><StatusPill missing={r.missing} noPrice={r.channel_price == null} food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} /></td>
               </tr>
             ))}
           </tbody>
@@ -106,7 +109,7 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
           <div key={r.recipe_id} className="card p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0"><p className="truncate font-semibold">{r.name}</p><p className="text-xs text-muted">{r.category || "Sin categoría"}</p></div>
-              <StatusPill food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} />
+              <StatusPill missing={r.missing} noPrice={r.channel_price == null} food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} />
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
               <Cell label="Te cuesta" value={money(r.unit_cost)} />

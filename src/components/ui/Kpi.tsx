@@ -50,8 +50,9 @@ export function CostBar({ value, target }: { value: number | null; target: numbe
   );
 }
 
-export function StatusPill({ food, target, profit }: { food: number | null; target: number; profit: number | null }) {
-  if (food == null) return <span className="chip bg-stone-100 text-muted">Sin precio</span>;
+export function StatusPill({ food, target, profit, missing, noPrice }: { food: number | null; target: number; profit: number | null; missing?: boolean; noPrice?: boolean }) {
+  if (missing) return <span className="chip bg-amber-50 text-amber-800">Faltan precios</span>;
+  if (food == null || noPrice) return <span className="chip bg-stone-100 text-muted">Sin precio de venta</span>;
   if ((profit ?? 0) < 0) return <span className="chip bg-rose-100 text-rose-800">Pierde plata</span>;
   if (food > target + 8) return <span className="chip bg-rose-50 text-rose-700">Muy caro de hacer</span>;
   if (food > target) return <span className="chip bg-amber-100 text-amber-800">Arriba del objetivo</span>;

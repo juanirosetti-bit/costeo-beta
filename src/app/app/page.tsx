@@ -55,7 +55,8 @@ export default function AppPage() {
   const msLeft = new Date(business.trial_ends_at).getTime() - now;
   const hoursLeft = Math.max(0, Math.ceil(msLeft / 36e5));
   const trialOver = msLeft <= 0;
-  const trialShort = trialOver ? "Terminó" : hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} días` : `${hoursLeft} h`;
+  const daysLeft = Math.min(3, Math.ceil((msLeft - 5 * 60e3) / 864e5));
+  const trialShort = trialOver ? "Terminó" : hoursLeft >= 24 ? `${daysLeft} día${daysLeft === 1 ? "" : "s"}` : `${hoursLeft} h`;
   const trialText = trialOver ? "Prueba terminada" : `${trialShort} de prueba`;
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   const go = (t: string) => { setTab(t); window.scrollTo({ top: 0 }); };
