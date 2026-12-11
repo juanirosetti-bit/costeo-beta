@@ -78,7 +78,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
 
   return (
     <div className="space-y-6">
-      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+      <div className="-mx-4 flex items-center gap-2 no-scrollbar overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
         <span className="mr-1 hidden text-sm text-muted md:inline">Ver números de</span>
         {data.channels.map((c) => (
           <button key={c.id} onClick={() => setChannelId(c.id)}
@@ -101,7 +101,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <section className="card lg:col-span-3">
+        <section className="card min-w-0 lg:col-span-3">
           <Head icon={AlertTriangle} title="Para mirar hoy" action={m.alerts.length ? { label: "Ver platos", onClick: () => goTo("platos") } : undefined} />
           {m.alerts.length === 0 ? (
             <Empty icon={CheckCircle2} text="Ningún plato está perdiendo plata ni muy por arriba de tu objetivo." />
@@ -119,8 +119,9 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
                       <p className="text-xs text-muted">
                         {losing ? `Perdés ${money(Math.abs(Number(a.profit_per_unit)))} por plato` : `Los ingredientes son el ${pct(Math.round(Number(a.food_cost_pct)))} del precio`}
                       </p>
+                      <p className="text-xs font-semibold text-brand sm:hidden">Precio sugerido: {money(a.suggested_price)}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="hidden text-right sm:block">
                       <p className="text-[11px] uppercase tracking-wide text-muted">Precio sugerido</p>
                       <p className="tabular text-sm font-bold text-brand">{money(a.suggested_price)}</p>
                     </div>
@@ -131,7 +132,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
           )}
         </section>
 
-        <section className="card lg:col-span-2">
+        <section className="card min-w-0 lg:col-span-2">
           <Head icon={ArrowUpRight} title="Subas recientes" action={{ label: "Subir ticket", onClick: () => goTo("subir") }} />
           {m.moves.length === 0 ? (
             <Empty icon={ReceiptText} text="Cuando subas tickets de tus proveedores vas a ver acá qué insumos subieron y a cuántos platos afecta." />
@@ -155,15 +156,15 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="card">
+        <section className="card min-w-0">
           <Head icon={Trophy} title="Los que más te dejan" />
           <Ranking rows={m.ranked.slice(0, 5)} target={m.target} />
         </section>
-        <section className="card">
+        <section className="card min-w-0">
           <Head icon={ArrowDownRight} title="Los que menos te dejan" />
           <Ranking rows={[...m.ranked].reverse().slice(0, 5)} target={m.target} />
         </section>
-        <section className="card">
+        <section className="card min-w-0">
           <Head icon={PackageSearch} title="Insumos que más pesan" />
           {m.heavy.length === 0 ? <Empty icon={PackageSearch} text="Cargá precios de tus insumos para ver cuáles pesan más en tu carta." /> : (
             <ul className="space-y-3">
@@ -178,7 +179,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
         </section>
       </div>
 
-      <section className="card">
+      <section className="card min-w-0">
         <Head icon={Bike} title="Cuánto te queda por canal" action={{ label: "Editar comisiones", onClick: () => goTo("canales") }} />
         <div className="space-y-3">
           {m.perChannel.map((c) => (
