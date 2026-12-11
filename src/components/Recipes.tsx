@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { ArrowLeft, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChefHat, CookingPot, Plus, Trash2, X } from "lucide-react";
+import { incompleteRecipes } from "@/lib/incomplete";
 import { supabase, type Recipe } from "@/lib/supabase";
 import type { BusinessData } from "@/lib/useBusinessData";
 import { errMsg, money, unitLabel } from "@/lib/format";
@@ -23,25 +24,26 @@ export default function Recipes({ businessId, data, reload }: { businessId: stri
 
   if (recipe) return <Editor key={recipe.id} recipe={recipe} data={data} reload={reload} back={() => setSelected(null)} />;
 
-  const costOf = (id: string) => data.margins.find((m) => m.recipe_id === id)?.unit_cost;
+  const incomplete = incompleteRecipes(data);
+  const costOf = (id: string) => (incomplete.has(id) ? null : data.margins.find((m) => m.recipe_id === id)?.unit_cost);
   return (
     <div className="space-y-4">
       {err && <p className="text-sm text-rose-700">{err}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className="btn" onClick={() => create(false)}>+ Plato</button>
-        <button className="btn-ghost" onClick={() => create(true)}>+ Preparación (salsa, masa, guarnición)</button>
+        <button className="btn" onClick={() => create(false)}><Plus className="h-4 w-4" />Plato</button>
+        <button className="btn-ghost" onClick={() => create(true)}><Plus className="h-4 w-4" />Preparación (salsa, masa, guarnición)</button>
       </div>
       {[false, true].map((sub) => {
         const list = data.recipes.filter((r) => r.is_subrecipe === sub);
         if (!list.length) return null;
         return (
           <section key={String(sub)} className="space-y-2">
-            <h2 className="font-bold text-stone-700">{sub ? "Preparaciones" : "Platos"}</h2>
+            <h2 className="flex items-center gap-2 font-display font-bold">{sub ? <CookingPot className="h-4 w-4 text-brand" /> : <ChefHat className="h-4 w-4 text-brand" />}{sub ? "Preparaciones" : "Platos"}</h2>
             {list.map((r) => (
               <button key={r.id} onClick={() => setSelected(r.id)} className="card flex w-full items-center justify-between text-left hover:border-brand/40">
                 <span><span className="font-semibold">{r.name}</span>
                   <span className="ml-2 text-xs text-muted">{data.items.filter((i) => i.recipe_id === r.id).length} ingredientes</span></span>
-                <span className="text-sm text-muted">{sub ? "" : `cuesta ${money(costOf(r.id))} · vendés a ${money(r.sale_price)}`}</span>
+                <span className="text-right text-sm text-muted">{sub ? "" : incomplete.has(r.id) ? <span className="chip bg-amber-50 text-amber-800">Faltan precios</span> : `cuesta ${money(costOf(r.id))} · vendés a ${money(r.sale_price)}`}</span>
               </button>
             ))}
           </section>
@@ -59,6 +61,8 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
   const [pick, setPick] = useState("");
   const [qty, setQty] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const missing = incompleteRecipes(data).has(recipe.id);
   const items = data.items.filter((i) => i.recipe_id === recipe.id);
   const sb = supabase();
 
@@ -117,18 +121,21 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
         </>)}
       </div>
 
-      {!recipe.is_subrecipe && margins.length > 0 && (
+      {missing && (
+        <p className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><AlertTriangle className="h-4 w-4 shrink-0" />Algún insumo de esta receta no tiene precio, así que el costo todavía no es real. Cargalo en Insumos.</p>
+      )}
+      {!recipe.is_subrecipe && !missing && margins.length > 0 && (
         <div className="card flex flex-wrap gap-6">
-          <div><p className="text-xs text-muted">Costo por porción</p><p className="text-xl font-black">{money(margins[0].unit_cost)}</p></div>
+          <div><p className="text-xs text-muted">Costo por porción</p><p className="tabular font-display text-xl font-extrabold">{money(margins[0].unit_cost)}</p></div>
           {margins.map((m) => (
             <div key={m.channel_id}><p className="text-xs text-muted">Te queda en {m.channel}</p>
-              <p className={`text-xl font-black ${(m.profit_per_unit ?? 0) < 0 ? "text-rose-700" : "text-brand"}`}>{money(m.profit_per_unit)}</p></div>
+              <p className={`tabular font-display text-xl font-extrabold ${(m.profit_per_unit ?? 0) < 0 ? "text-rose-700" : "text-brand"}`}>{money(m.profit_per_unit)}</p></div>
           ))}
         </div>
       )}
 
       <div className="card space-y-2">
-        <h3 className="font-bold">Ingredientes {recipe.is_subrecipe ? `(para ${recipe.yield_qty} ${unitLabel[recipe.yield_unit]})` : "(por porción)"}</h3>
+        <h3 className="font-display font-bold">Ingredientes {recipe.is_subrecipe ? `(para ${recipe.yield_qty} ${unitLabel[recipe.yield_unit]})` : "(por porción)"}</h3>
         {items.map((i) => {
           const name = i.ingredient_id ? data.ingredients.find((x) => x.id === i.ingredient_id)?.name : `${data.recipes.find((x) => x.id === i.subrecipe_id)?.name} (preparación)`;
           return (
@@ -136,7 +143,7 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
               <span className="flex-1">{name}</span>
               <input className="input w-28" type="number" step="any" min={0} defaultValue={i.qty} onBlur={(e) => Number(e.target.value) !== i.qty && updateQty(i.id, Number(e.target.value))} />
               <span className="w-10 text-sm text-muted">{unitLabel[unitOf(i)]}</span>
-              <button className="btn-ghost px-3 py-1.5 text-sm" onClick={() => removeItem(i.id)} aria-label="Quitar"><X className="h-4 w-4" /></button>
+              <button className="btn-icon" onClick={() => removeItem(i.id)} aria-label="Quitar"><X className="h-4 w-4" /></button>
             </div>
           );
         })}
@@ -148,11 +155,14 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
           </select>
           <input className="input w-28" type="number" step="any" min={0} placeholder="Cantidad" value={qty} onChange={(e) => setQty(e.target.value)} />
           <span className="w-10 text-sm text-muted">{unitLabel[pickedUnit]}</span>
-          <button className="btn text-sm">Agregar</button>
+          <button className="btn"><Plus className="h-4 w-4" />Agregar</button>
         </form>
         <p className="text-xs text-muted">¿No está el insumo? Agregalo en la pestaña Insumos.</p>
       </div>
-      <button className="text-sm text-rose-700" onClick={removeRecipe}>Borrar {recipe.is_subrecipe ? "preparación" : "plato"}</button>
+      <button className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ${confirmDel ? "bg-rose-600 text-white" : "text-rose-700 hover:bg-rose-50"}`}
+        onClick={() => (confirmDel ? removeRecipe() : setConfirmDel(true))} onBlur={() => setConfirmDel(false)}>
+        <Trash2 className="h-4 w-4" />{confirmDel ? "Tocá de nuevo para borrar" : `Borrar ${recipe.is_subrecipe ? "preparación" : "plato"}`}
+      </button>
     </div>
   );
 }

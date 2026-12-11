@@ -110,6 +110,13 @@ export default function AppPage() {
           <h1 className="text-2xl font-extrabold md:text-3xl">{current.title}</h1>
           <p className="text-sm text-muted">{current.sub}</p>
         </div>
+        {trialOver && tab !== "opinion" && (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-forest p-4 text-white">
+            <MessageSquareHeart className="h-6 w-6 shrink-0 text-mint" />
+            <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">Tu prueba de 3 días terminó.</span> Podés seguir mirando tus números. ¿Nos contás qué te pareció? Son 4 preguntas.</p>
+            <button className="btn-mint" onClick={() => go("opinion")}>Dar mi opinión</button>
+          </div>
+        )}
         {error && <p className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
         {!data ? <Skeleton /> : (
           <>
