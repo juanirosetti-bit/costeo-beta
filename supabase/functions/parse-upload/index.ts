@@ -130,7 +130,12 @@ Deno.serve(async (req) => {
   try {
     // Free option: Gemini Flash (free tier) if GEMINI_API_KEY is set; otherwise Claude.
     let rawJson: string;
-    const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+    // Accept GEMINI_API_KEY or any secret whose name mentions "gemini" (e.g. "Gemini API Key").
+    const env = Deno.env.toObject();
+    const geminiName = "GEMINI_API_KEY" in env
+      ? "GEMINI_API_KEY"
+      : Object.keys(env).sort().reverse().find((k) => /gemini/i.test(k) && env[k]?.trim());
+    const geminiKey = geminiName ? env[geminiName]?.trim() : undefined;
     if (geminiKey) {
       const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -142,15 +147,17 @@ Deno.serve(async (req) => {
         }),
       });
       if (r.status === 429) return fail("rate_limited", 429);
-      if (r.status === 401 || r.status === 403) return fail("ai_key_missing", 500);
-      if (!r.ok) { console.error("gemini", r.status, await r.text()); return fail(`ai_error_${r.status}`, 502); }
+      if (r.status === 401) return fail("ai_key_missing", 500);
+      if (!r.ok) { const t = await r.text(); console.error("gemini", r.status, t); return fail(`ai_error_${r.status}: ${t.slice(0, 200)}`, 502); }
       const body = await r.json();
       const cand = body?.candidates?.[0];
       if (cand?.finishReason === "MAX_TOKENS") return fail("too_long", 422);
       rawJson = (cand?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
       if (!rawJson) return fail("refused", 422);
     } else {
-      const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
+      const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY")?.trim();
+      if (!anthropicKey) return fail("ai_key_missing");
+      const anthropic = new Anthropic({ apiKey: anthropicKey });
       const res = await anthropic.messages.create({
         model: "claude-opus-5-5",
         max_tokens: 16000,
