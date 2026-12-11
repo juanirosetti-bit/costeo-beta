@@ -1,4 +1,4 @@
-// Reads a ticket/invoice photo or a menu photo with Claude and stores structured data in uploads.parsed.
+// Reads a ticket/invoice photo or a menu photo with an AI model (Gemini free tier or Claude) and stores structured data in uploads.parsed.
 // The caller must be signed in; all reads/writes go through RLS with the caller's JWT.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -128,18 +128,42 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
-    const res = await anthropic.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 16000,
-      output_config: { effort: "low", format: { type: "json_schema", schema } },
-      messages: [{ role: "user", content: [fileBlock, { type: "text", text: instructions }] }],
-    } as Anthropic.MessageCreateParamsNonStreaming);
-    if (res.stop_reason === "refusal") return fail("refused", 422);
-    if (res.stop_reason === "max_tokens") return fail("too_long", 422);
-    const text = res.content.find((b) => b.type === "text");
-    if (!text || text.type !== "text") return fail("no_output");
-    const parsed = JSON.parse(text.text);
+    // Free option: Gemini Flash (free tier) if GEMINI_API_KEY is set; otherwise Claude.
+    let rawJson: string;
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    if (geminiKey) {
+      const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ inline_data: { mime_type: mediaType, data } }, { text: instructions }] }],
+          generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
+        }),
+      });
+      if (r.status === 429) return fail("rate_limited", 429);
+      if (r.status === 401 || r.status === 403) return fail("ai_key_missing", 500);
+      if (!r.ok) { console.error("gemini", r.status, await r.text()); return fail(`ai_error_${r.status}`, 502); }
+      const body = await r.json();
+      const cand = body?.candidates?.[0];
+      if (cand?.finishReason === "MAX_TOKENS") return fail("too_long", 422);
+      rawJson = (cand?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+      if (!rawJson) return fail("refused", 422);
+    } else {
+      const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
+      const res = await anthropic.messages.create({
+        model: "claude-opus-5-5",
+        max_tokens: 16000,
+        output_config: { effort: "low", format: { type: "json_schema", schema } },
+        messages: [{ role: "user", content: [fileBlock, { type: "text", text: instructions }] }],
+      } as Anthropic.MessageCreateParamsNonStreaming);
+      if (res.stop_reason === "refusal") return fail("refused", 422);
+      if (res.stop_reason === "max_tokens") return fail("too_long", 422);
+      const text = res.content.find((b) => b.type === "text");
+      if (!text || text.type !== "text") return fail("no_output");
+      rawJson = text.text;
+    }
+    const parsed = JSON.parse(rawJson);
 
     let invoiceKey: string | null = null;
     if (up.kind === "ticket" && parsed.invoice_number) {
@@ -154,6 +178,7 @@ Deno.serve(async (req) => {
     await sb.from("uploads").update({ status: "parsed", parsed, invoice_key: invoiceKey, error: null }).eq("id", uploadId);
     return json({ parsed });
   } catch (e) {
+    console.error(e);
     if (e instanceof Anthropic.RateLimitError) return fail("rate_limited", 429);
     if (e instanceof Anthropic.AuthenticationError) return fail("ai_key_missing", 500);
     if (e instanceof Anthropic.APIError) return fail(`ai_error_${e.status}`, 502);
