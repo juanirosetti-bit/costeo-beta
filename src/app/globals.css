@@ -28,7 +28,7 @@
   .input { @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-stone-400 focus:border-brand focus:ring-4 focus:ring-brand/15; }
   .card { @apply rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(14,26,21,.04)]; }
   .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted; }
-  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .chip { @apply inline-flex shrink-0 items-center whitespace-nowrap gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold; }
   .seg { @apply flex rounded-xl bg-stone-200/60 p-1 text-sm font-semibold; }
   .seg > button { @apply flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-muted transition; }
   .seg > button[data-on="true"] { @apply bg-white text-ink shadow-sm; }

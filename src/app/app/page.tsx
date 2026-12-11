@@ -55,7 +55,8 @@ export default function AppPage() {
   const msLeft = new Date(business.trial_ends_at).getTime() - now;
   const hoursLeft = Math.max(0, Math.ceil(msLeft / 36e5));
   const trialOver = msLeft <= 0;
-  const trialText = trialOver ? "Prueba terminada" : hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} días de prueba` : `${hoursLeft} h de prueba`;
+  const trialShort = trialOver ? "Terminó" : hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} días` : `${hoursLeft} h`;
+  const trialText = trialOver ? "Prueba terminada" : `${trialShort} de prueba`;
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   const go = (t: string) => { setTab(t); window.scrollTo({ top: 0 }); };
   const signOut = async () => { await supabase().auth.signOut(); router.replace("/"); };
@@ -94,8 +95,8 @@ export default function AppPage() {
       {/* Top bar (mobile) */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur md:hidden">
         <Logo />
-        <div className="flex items-center gap-1">
-          <span className={`chip ${trialOver ? "bg-rose-100 text-rose-800" : "bg-mint/20 text-forest"}`}><Clock className="h-3.5 w-3.5" />{trialText}</span>
+        <div className="flex items-center gap-0.5">
+          <span className={`chip mr-1 ${trialOver ? "bg-rose-100 text-rose-800" : "bg-mint/20 text-forest"}`}><Clock className="h-3.5 w-3.5" />{trialShort}</span>
           <button className="btn-icon" onClick={() => go("canales")} aria-label="Canales"><Bike className="h-5 w-5" /></button>
           <button className="btn-icon" onClick={() => go("opinion")} aria-label="Tu opinión"><MessageSquareHeart className="h-5 w-5" /></button>
           <button className="btn-icon" onClick={signOut} aria-label="Salir"><LogOut className="h-5 w-5" /></button>

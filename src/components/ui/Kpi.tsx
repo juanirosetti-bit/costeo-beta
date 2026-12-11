@@ -5,17 +5,17 @@ export function Kpi({ icon: Icon, label, value, hint, tone = "default", children
 }) {
   const toneCls = { default: "bg-stone-100 text-ink", good: "bg-emerald-50 text-brand", warn: "bg-amber-50 text-amber-600", bad: "bg-rose-50 text-rose-600" }[tone];
   return (
-    <div className="card flex flex-col gap-3">
+    <div className="card flex flex-col gap-3 p-4 md:p-5">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
-        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${toneCls}`}><Icon className="h-4 w-4" /></span>
+        <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted md:text-xs">{label}</p>
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${toneCls}`}><Icon className="h-4 w-4" /></span>
       </div>
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="tabular font-display text-3xl font-extrabold leading-none">{value}</p>
+          <p className="tabular font-display text-2xl font-extrabold leading-none md:text-3xl">{value}</p>
           {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
         </div>
-        {children}
+        <div className="hidden sm:block">{children}</div>
       </div>
     </div>
   );

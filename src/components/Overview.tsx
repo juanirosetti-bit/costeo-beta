@@ -78,17 +78,17 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-sm text-muted">Ver números de</span>
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+        <span className="mr-1 hidden text-sm text-muted md:inline">Ver números de</span>
         {data.channels.map((c) => (
           <button key={c.id} onClick={() => setChannelId(c.id)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${c.id === channelId ? "bg-forest text-white" : "bg-white text-ink ring-1 ring-line hover:ring-stone-300"}`}>
+            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${c.id === channelId ? "bg-forest text-white" : "bg-white text-ink ring-1 ring-line hover:ring-stone-300"}`}>
             {c.name}
           </button>
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Kpi icon={Gauge} label="Food cost promedio" value={pct(m.avgFood == null ? null : Math.round(m.avgFood))} tone={foodTone}
           hint={<>Tu objetivo: {pct(m.target)}</>}>
           {m.avgFood != null && <Ring value={m.avgFood} target={m.target} />}
