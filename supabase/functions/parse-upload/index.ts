@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
   try {
     // Free option: Gemini Flash (free tier) if GEMINI_API_KEY is set; otherwise Claude.
     let rawJson: string;
-    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
     if (geminiKey) {
       const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -183,6 +183,7 @@ Deno.serve(async (req) => {
     if (e instanceof Anthropic.AuthenticationError) return fail("ai_key_missing", 500);
     if (e instanceof Anthropic.APIError) return fail(`ai_error_${e.status}`, 502);
     if (e instanceof SyntaxError) return fail("bad_ai_json");
-    return fail("unexpected");
+    await sb.from("uploads").update({ status: "failed", error: `unexpected: ${String((e as Error)?.message ?? e).slice(0, 300)}` }).eq("id", uploadId);
+    return json({ error: "unexpected" }, 500);
   }
 });
