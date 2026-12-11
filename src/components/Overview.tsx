@@ -92,8 +92,8 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
       </div>
 
       {m.incompleteCount > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
-          <AlertTriangle className="h-5 w-5 shrink-0" />
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 sm:flex-row sm:items-center">
+          <AlertTriangle className="hidden h-5 w-5 shrink-0 sm:block" />
           <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">{m.incompleteCount} plato{m.incompleteCount > 1 ? "s" : ""} todavía no tienen costo</span> porque faltan precios de insumos. Subí un ticket o cargalos a mano y aparecen acá.</p>
           <div className="flex gap-2">
             <button className="btn" onClick={() => goTo("subir")}><Camera className="h-4 w-4" />Subir ticket</button>

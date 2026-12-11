@@ -40,8 +40,8 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
   return (
     <div className="space-y-4">
       {missingPrices.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
-          <AlertTriangle className="h-5 w-5 shrink-0" />
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 sm:flex-row sm:items-center">
+          <AlertTriangle className="hidden h-5 w-5 shrink-0 sm:block" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">Te faltan precios de {missingPrices.length} insumo{missingPrices.length > 1 ? "s" : ""}: algunos costos están incompletos.</p>
             <p className="truncate text-xs">{missingPrices.slice(0, 6).map((i) => i.name).join(", ")}{missingPrices.length > 6 ? "…" : ""}</p>
