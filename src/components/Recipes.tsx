@@ -1,0 +1,157 @@
+"use client";
+import { useState } from "react";
+import { supabase, type Recipe } from "@/lib/supabase";
+import type { BusinessData } from "@/lib/useBusinessData";
+import { errMsg, money, unitLabel } from "@/lib/format";
+
+export default function Recipes({ businessId, data, reload }: { businessId: string; data: BusinessData; reload: () => Promise<void> }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const recipe = data.recipes.find((r) => r.id === selected);
+
+  async function create(isSub: boolean) {
+    const base = isSub ? "Nueva preparación" : "Nuevo plato";
+    let name = base, n = 2;
+    while (data.recipes.some((r) => r.name === name)) name = `${base} ${n++}`;
+    const { data: r, error } = await supabase().from("recipes").insert({
+      business_id: businessId, name, is_subrecipe: isSub, yield_qty: isSub ? 1000 : 1, yield_unit: isSub ? "g" : "u",
+    }).select().single();
+    if (error) { setErr(errMsg(error)); return; }
+    await reload(); setSelected(r.id);
+  }
+
+  if (recipe) return <Editor key={recipe.id} recipe={recipe} data={data} reload={reload} back={() => setSelected(null)} />;
+
+  const costOf = (id: string) => data.margins.find((m) => m.recipe_id === id)?.unit_cost;
+  return (
+    <div className="space-y-4">
+      {err && <p className="text-sm text-red-700">{err}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" onClick={() => create(false)}>+ Plato</button>
+        <button className="btn-ghost" onClick={() => create(true)}>+ Preparación (salsa, masa, guarnición)</button>
+      </div>
+      {[false, true].map((sub) => {
+        const list = data.recipes.filter((r) => r.is_subrecipe === sub);
+        if (!list.length) return null;
+        return (
+          <section key={String(sub)} className="space-y-2">
+            <h2 className="font-bold text-stone-700">{sub ? "Preparaciones" : "Platos"}</h2>
+            {list.map((r) => (
+              <button key={r.id} onClick={() => setSelected(r.id)} className="card flex w-full items-center justify-between text-left hover:border-teal-400">
+                <span><span className="font-semibold">{r.name}</span>
+                  <span className="ml-2 text-xs text-stone-500">{data.items.filter((i) => i.recipe_id === r.id).length} ingredientes</span></span>
+                <span className="text-sm text-stone-600">{sub ? "" : `cuesta ${money(costOf(r.id))} · vendés a ${money(r.sale_price)}`}</span>
+              </button>
+            ))}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: BusinessData; reload: () => Promise<void>; back: () => void }) {
+  const [form, setForm] = useState({
+    name: recipe.name, category: recipe.category ?? "", sale_price: recipe.sale_price ?? "", yield_qty: recipe.yield_qty,
+    target: recipe.target_food_cost_pct,
+  });
+  const [pick, setPick] = useState("");
+  const [qty, setQty] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const items = data.items.filter((i) => i.recipe_id === recipe.id);
+  const sb = supabase();
+
+  async function saveHeader() {
+    const { error } = await sb.from("recipes").update({
+      name: form.name, category: form.category || null, sale_price: form.sale_price === "" ? null : Number(form.sale_price),
+      yield_qty: Number(form.yield_qty) || 1, target_food_cost_pct: Number(form.target) || 30, updated_at: new Date().toISOString(),
+    }).eq("id", recipe.id);
+    if (error) setErr(errMsg(error)); else { setErr(null); reload(); }
+  }
+  async function addItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pick || !(Number(qty) > 0)) return;
+    const [kind, id] = pick.split(":");
+    const { error } = await sb.from("recipe_items").insert({
+      recipe_id: recipe.id, qty: Number(qty), ingredient_id: kind === "i" ? id : null, subrecipe_id: kind === "r" ? id : null,
+    });
+    if (error) setErr(errMsg(error)); else { setPick(""); setQty(""); setErr(null); reload(); }
+  }
+  async function updateQty(id: string, v: number) {
+    if (!(v > 0)) return;
+    const { error } = await sb.from("recipe_items").update({ qty: v }).eq("id", id);
+    if (error) setErr(errMsg(error)); else reload();
+  }
+  async function removeItem(id: string) {
+    const { error } = await sb.from("recipe_items").delete().eq("id", id);
+    if (error) setErr(errMsg(error)); else reload();
+  }
+  async function removeRecipe() {
+    const { error } = await sb.from("recipes").delete().eq("id", recipe.id);
+    if (error) setErr(error.code === "23503" ? "Esta preparación se usa en otro plato. Sacala de ahí primero." : errMsg(error));
+    else { await reload(); back(); }
+  }
+
+  const unitOf = (i: { ingredient_id: string | null; subrecipe_id: string | null }) =>
+    i.ingredient_id ? data.ingredients.find((x) => x.id === i.ingredient_id)?.base_unit ?? "g"
+      : data.recipes.find((x) => x.id === i.subrecipe_id)?.yield_unit ?? "g";
+  const pickedUnit = pick ? unitOf(pick.startsWith("i:") ? { ingredient_id: pick.slice(2), subrecipe_id: null } : { ingredient_id: null, subrecipe_id: pick.slice(2) }) : "g";
+  const margins = data.margins.filter((m) => m.recipe_id === recipe.id);
+
+  return (
+    <div className="space-y-4">
+      <button className="text-sm font-semibold text-teal-700" onClick={back}>← Volver</button>
+      {err && <p className="text-sm text-red-700">{err}</p>}
+      <div className="card grid gap-3 sm:grid-cols-2">
+        <div><label className="label">Nombre</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onBlur={saveHeader} /></div>
+        {recipe.is_subrecipe ? (
+          <div><label className="label">Rinde ({unitLabel[recipe.yield_unit]})</label>
+            <input className="input" type="number" min={1} value={form.yield_qty} onChange={(e) => setForm({ ...form, yield_qty: Number(e.target.value) })} onBlur={saveHeader} /></div>
+        ) : (<>
+          <div><label className="label">Categoría</label><input className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} onBlur={saveHeader} /></div>
+          <div><label className="label">Precio de venta en salón $</label>
+            <input className="input" type="number" min={0} value={form.sale_price} onChange={(e) => setForm({ ...form, sale_price: e.target.value })} onBlur={saveHeader} /></div>
+          <div><label className="label">Costo objetivo (% del precio)</label>
+            <input className="input" type="number" min={5} max={90} value={form.target} onChange={(e) => setForm({ ...form, target: Number(e.target.value) })} onBlur={saveHeader} /></div>
+        </>)}
+      </div>
+
+      {!recipe.is_subrecipe && margins.length > 0 && (
+        <div className="card flex flex-wrap gap-6">
+          <div><p className="text-xs text-stone-500">Costo por porción</p><p className="text-xl font-black">{money(margins[0].unit_cost)}</p></div>
+          {margins.map((m) => (
+            <div key={m.channel_id}><p className="text-xs text-stone-500">Te queda en {m.channel}</p>
+              <p className={`text-xl font-black ${(m.profit_per_unit ?? 0) < 0 ? "text-red-700" : "text-teal-800"}`}>{money(m.profit_per_unit)}</p></div>
+          ))}
+        </div>
+      )}
+
+      <div className="card space-y-2">
+        <h3 className="font-bold">Ingredientes {recipe.is_subrecipe ? `(para ${recipe.yield_qty} ${unitLabel[recipe.yield_unit]})` : "(por porción)"}</h3>
+        {items.map((i) => {
+          const name = i.ingredient_id ? data.ingredients.find((x) => x.id === i.ingredient_id)?.name : `🍲 ${data.recipes.find((x) => x.id === i.subrecipe_id)?.name}`;
+          return (
+            <div key={i.id} className="flex items-center gap-2">
+              <span className="flex-1">{name}</span>
+              <input className="input w-28" type="number" step="any" min={0} defaultValue={i.qty} onBlur={(e) => Number(e.target.value) !== i.qty && updateQty(i.id, Number(e.target.value))} />
+              <span className="w-10 text-sm text-stone-500">{unitLabel[unitOf(i)]}</span>
+              <button className="btn-ghost px-3 py-1.5 text-sm" onClick={() => removeItem(i.id)}>✕</button>
+            </div>
+          );
+        })}
+        <form onSubmit={addItem} className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3">
+          <select className="input flex-1" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Elegí un insumo o preparación…</option>
+            <optgroup label="Insumos">{data.ingredients.map((x) => <option key={x.id} value={`i:${x.id}`}>{x.name}</option>)}</optgroup>
+            <optgroup label="Preparaciones">{data.recipes.filter((x) => x.is_subrecipe && x.id !== recipe.id).map((x) => <option key={x.id} value={`r:${x.id}`}>{x.name}</option>)}</optgroup>
+          </select>
+          <input className="input w-28" type="number" step="any" min={0} placeholder="Cantidad" value={qty} onChange={(e) => setQty(e.target.value)} />
+          <span className="w-10 text-sm text-stone-500">{unitLabel[pickedUnit]}</span>
+          <button className="btn text-sm">Agregar</button>
+        </form>
+        <p className="text-xs text-stone-500">¿No está el insumo? Agregalo en la pestaña Insumos.</p>
+      </div>
+      <button className="text-sm text-red-700" onClick={removeRecipe}>Borrar {recipe.is_subrecipe ? "preparación" : "plato"}</button>
+    </div>
+  );
+}
