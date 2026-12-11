@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Check, Plus, Search, Trash2 } from "lucide-react";
 import { supabase, type Ingredient, type Unit } from "@/lib/supabase";
 import type { BusinessData } from "@/lib/useBusinessData";
 import { bigUnit, errMsg, money, pricePerBig } from "@/lib/format";
@@ -14,13 +15,13 @@ export default function Ingredients({ businessId, data, reload }: { businessId: 
 
   return (
     <div className="space-y-4">
-      <p className="text-stone-600">Poné lo que pagaste la última vez. Ej: &quot;compré 5 kg a $45.000&quot;. La merma es lo que se tira o se pierde (cáscara, grasa, hueso).</p>
-      <input className="input" placeholder="Buscar insumo…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      <p className="text-sm text-muted">Poné lo que pagaste la última vez. Ej: &quot;compré 5 kg a $45.000&quot;. La merma es lo que se tira o se pierde (cáscara, grasa, hueso).</p>
+      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><input className="input pl-9" placeholder="Buscar insumo" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      {err && <p className="text-sm text-rose-700">{err}</p>}
       <NewIngredient businessId={businessId} onDone={reload} onError={setErr} />
       <div className="space-y-2">
         {list.map((i) => <Row key={`${i.id}-${i.price_updated_at}`} ing={i} reload={reload} onError={setErr} />)}
-        {!list.length && <p className="text-stone-500">No hay insumos todavía.</p>}
+        {!list.length && <p className="text-muted">No hay insumos todavía.</p>}
       </div>
     </div>
   );
@@ -49,10 +50,10 @@ function Row({ ing, reload, onError }: { ing: Ingredient; reload: () => Promise<
   }
 
   return (
-    <div className={`card flex flex-wrap items-end gap-3 ${!ing.purchase_price ? "border-amber-300 bg-amber-50" : ""}`}>
+    <div className={`card flex flex-wrap items-end gap-3 ${!ing.purchase_price ? "border-amber-200 bg-amber-50/60" : ""}`}>
       <div className="min-w-36 flex-1">
-        <p className="font-bold">{ing.name}</p>
-        <p className="text-xs text-stone-500">
+        <p className="font-semibold">{ing.name}</p>
+        <p className="text-xs text-muted">
           {ing.purchase_price ? `${money(pricePerBig(ing.purchase_price, ing.purchase_qty, ing.base_unit))} por ${bigUnit[ing.base_unit]} · actualizado ${new Date(ing.price_updated_at).toLocaleDateString("es-AR")}` : "Falta el precio"}
         </p>
       </div>
@@ -62,8 +63,8 @@ function Row({ ing, reload, onError }: { ing: Ingredient; reload: () => Promise<
         <input className="input" type="number" step="any" min={0} value={price} onChange={(e) => setPrice(e.target.value)} /></div>
       <div className="w-24"><label className="label">Merma %</label>
         <input className="input" type="number" step="1" min={0} max={95} value={waste} onChange={(e) => setWaste(e.target.value)} /></div>
-      <button className="btn text-sm" disabled={!dirty || saving} onClick={save}>{saving ? "…" : "Guardar"}</button>
-      <button className="btn-ghost text-sm" onClick={remove} title="Borrar">✕</button>
+      <button className="btn text-sm" disabled={!dirty || saving} onClick={save}>{saving ? "…" : <><Check className="h-4 w-4" />Guardar</>}</button>
+      <button className="btn-icon" onClick={remove} title="Borrar" aria-label="Borrar"><Trash2 className="h-4 w-4" /></button>
     </div>
   );
 }
@@ -74,7 +75,7 @@ function NewIngredient({ businessId, onDone, onError }: { businessId: string; on
   const [unit, setUnit] = useState<Unit>("g");
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState("");
-  if (!open) return <button className="btn-ghost" onClick={() => setOpen(true)}>+ Agregar insumo</button>;
+  if (!open) return <button className="btn-ghost" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Agregar insumo</button>;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,7 +86,7 @@ function NewIngredient({ businessId, onDone, onError }: { businessId: string; on
     else { onError(null); setName(""); setPrice(""); setOpen(false); onDone(); }
   }
   return (
-    <form onSubmit={submit} className="card flex flex-wrap items-end gap-3 border-teal-300">
+    <form onSubmit={submit} className="card flex flex-wrap items-end gap-3 border-brand/40">
       <div className="min-w-36 flex-1"><label className="label">Nombre</label><input className="input" required value={name} onChange={(e) => setName(e.target.value)} /></div>
       <div className="w-32"><label className="label">Se mide en</label>
         <select className="input" value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>

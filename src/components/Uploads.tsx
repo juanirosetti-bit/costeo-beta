@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { AlertTriangle, BookOpenText, Camera, Loader2, ReceiptText } from "lucide-react";
 import { supabase, type Ingredient, type Unit } from "@/lib/supabase";
 import type { BusinessData } from "@/lib/useBusinessData";
 import { bigUnit, errMsg, money, pricePerBig, unitLabel } from "@/lib/format";
@@ -73,24 +74,25 @@ export default function Uploads({ businessId, data, reload, goTo }: {
 
   return (
     <div className="space-y-4">
-      <div className="flex rounded-xl bg-stone-100 p-1 text-sm font-semibold">
-        {([["menu", "📋 Mi carta"], ["ticket", "🧾 Ticket o factura"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => { setKind(k); setReview(null); }} className={`flex-1 rounded-lg py-2.5 ${kind === k ? "bg-white shadow" : "text-stone-500"}`}>{l}</button>
+      <div className="seg">
+        {([["menu", "Mi carta", BookOpenText], ["ticket", "Ticket o factura", ReceiptText]] as const).map(([k, l, I]) => (
+          <button key={k} data-on={kind === k} onClick={() => { setKind(k); setReview(null); }} className="py-2.5"><I className="h-4 w-4" />{l}</button>
         ))}
       </div>
-      <div className="card space-y-3 p-6 text-center">
-        <p className="text-stone-700">
+      <div className="card flex flex-col items-center gap-4 border-2 border-dashed border-line p-8 text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-forest text-mint">{kind === "menu" ? <BookOpenText className="h-7 w-7" /> : <ReceiptText className="h-7 w-7" />}</span>
+        <p className="max-w-lg text-sm text-stone-700">
           {kind === "menu"
             ? "Sacale una foto a tu carta (o subí el PDF). La IA arma cada plato con una receta estimada que después podés corregir."
             : "Sacale una foto al ticket, factura o remito de tu proveedor. Se actualizan los precios de tus insumos y el costo de todos tus platos."}
         </p>
         <label className={`btn cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}>
-          📷 Sacar o elegir foto
+          <Camera className="h-4 w-4" />Sacar o elegir foto
           <input type="file" accept="image/*,application/pdf" className="hidden" disabled={!!busy}
             onChange={(e) => { handleFile(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
-        {busy && <p className="animate-pulse text-sm text-teal-800">{busy}</p>}
-        {err && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{err}</p>}
+        {busy && <p className="inline-flex items-center gap-2 text-sm font-medium text-brand"><Loader2 className="h-4 w-4 animate-spin" />{busy}</p>}
+        {err && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{err}</p>}
       </div>
       {review?.ticket && <TicketReview uploadId={review.uploadId} ticket={review.ticket} data={data} businessId={businessId}
         done={async () => { setReview(null); await reload(); goTo("platos"); }} />}
@@ -139,7 +141,7 @@ function TicketReview({ uploadId, ticket, data, businessId, done }: {
   return (
     <div className="card space-y-3">
       <h3 className="font-bold">Revisá lo que leímos {ticket.supplier && `· ${ticket.supplier}`}</h3>
-      <p className="text-sm text-stone-500">Destildá lo que no sea un insumo de cocina. Nada cambia hasta que confirmes.</p>
+      <p className="text-sm text-muted">Destildá lo que no sea un insumo de cocina. Nada cambia hasta que confirmes.</p>
       {rows.map((r, i) => {
         const cur = r.target !== "new" ? byId.get(r.target) : undefined;
         const newPer = r.base_qty > 0 ? pricePerBig(r.total_price, r.base_qty, r.base_unit) : 0;
@@ -149,21 +151,21 @@ function TicketReview({ uploadId, ticket, data, businessId, done }: {
           <div key={i} className={`rounded-xl border p-3 ${r.on ? "border-stone-200" : "border-dashed border-stone-200 opacity-50"} ${r.confidence === "baja" ? "bg-amber-50" : ""}`}>
             <div className="flex flex-wrap items-center gap-2">
               <input type="checkbox" className="h-5 w-5" checked={r.on} onChange={(e) => set(i, { on: e.target.checked })} />
-              <span className="flex-1 text-sm text-stone-500">{r.raw_name}{r.confidence === "baja" && " · ⚠️ revisá"}</span>
+              <span className="flex-1 text-sm text-muted">{r.raw_name}{r.confidence === "baja" && <span className="ml-1 inline-flex items-center gap-1 font-semibold text-amber-700"><AlertTriangle className="h-3.5 w-3.5" />revisá</span>}</span>
               <span className="font-semibold">{money(r.total_price)}</span>
             </div>
             {r.on && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                 <select className="input w-auto" value={r.target} onChange={(e) => set(i, { target: e.target.value })}>
-                  <option value="new">➕ Insumo nuevo</option>
+                  <option value="new">+ Insumo nuevo</option>
                   {data.ingredients.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
                 {r.target === "new" && <input className="input w-40" value={r.name} onChange={(e) => set(i, { name: e.target.value })} />}
                 <input className="input w-24" type="number" step="any" value={r.base_qty} onChange={(e) => set(i, { base_qty: Number(e.target.value) })} />
                 <span>{unitLabel[r.base_unit]}</span>
-                <span className="text-stone-600">= {money(newPer)}/{bigUnit[r.base_unit]}</span>
+                <span className="text-muted">= {money(newPer)}/{bigUnit[r.base_unit]}</span>
                 {delta != null && Math.abs(delta) >= 0.5 && (
-                  <span className={`rounded-full px-2 py-0.5 font-semibold ${delta > 0 ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`}>
+                  <span className={`rounded-full px-2 py-0.5 font-semibold ${delta > 0 ? "bg-red-100 text-rose-800" : "bg-green-100 text-green-800"}`}>
                     {delta > 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(0)}% vs antes
                   </span>
                 )}
@@ -172,7 +174,7 @@ function TicketReview({ uploadId, ticket, data, businessId, done }: {
           </div>
         );
       })}
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      {err && <p className="text-sm text-rose-700">{err}</p>}
       <button className="btn w-full" disabled={saving || !rows.some((r) => r.on)} onClick={confirm}>{saving ? "Guardando…" : "Confirmar y actualizar costos"}</button>
     </div>
   );
@@ -233,19 +235,19 @@ function MenuReview({ uploadId, menu, data, businessId, done }: {
   return (
     <div className="card space-y-3">
       <h3 className="font-bold">Encontramos {menu.dishes.length} platos</h3>
-      <p className="text-sm text-stone-500">Las recetas son una estimación para arrancar. Después, en Recetas, ajustás las cantidades a las tuyas.</p>
+      <p className="text-sm text-muted">Las recetas son una estimación para arrancar. Después, en Recetas, ajustás las cantidades a las tuyas.</p>
       {menu.dishes.map((d, i) => (
         <label key={i} className={`flex gap-3 rounded-xl border border-stone-200 p-3 ${on[i] ? "" : "opacity-50"}`}>
           <input type="checkbox" className="mt-1 h-5 w-5" checked={on[i]} onChange={(e) => setOn(on.map((v, j) => (j === i ? e.target.checked : v)))} />
           <span className="flex-1">
-            <span className="font-semibold">{d.name}</span> <span className="text-stone-500">{d.sale_price > 0 ? money(d.sale_price) : ""}</span>
+            <span className="font-semibold">{d.name}</span> <span className="text-muted">{d.sale_price > 0 ? money(d.sale_price) : ""}</span>
             {existing.has(d.name.toLowerCase()) && <span className="ml-2 text-xs text-amber-700">ya lo tenés</span>}
-            <span className="block text-xs text-stone-500">{d.ingredients.map((x) => `${x.name} ${x.qty}${unitLabel[x.base_unit]}`).join(" · ")}</span>
+            <span className="block text-xs text-muted">{d.ingredients.map((x) => `${x.name} ${x.qty}${unitLabel[x.base_unit]}`).join(" · ")}</span>
           </span>
         </label>
       ))}
-      {err && <p className="text-sm text-red-700">{err}</p>}
-      {progress && <p className="text-sm text-teal-800">{progress}</p>}
+      {err && <p className="text-sm text-rose-700">{err}</p>}
+      {progress && <p className="text-sm text-brand">{progress}</p>}
       <button className="btn w-full" disabled={saving || !on.some(Boolean)} onClick={confirm}>{saving ? "Guardando…" : `Agregar ${on.filter(Boolean).length} platos`}</button>
     </div>
   );

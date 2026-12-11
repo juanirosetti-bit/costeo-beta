@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ArrowLeft, X } from "lucide-react";
 import { supabase, type Recipe } from "@/lib/supabase";
 import type { BusinessData } from "@/lib/useBusinessData";
 import { errMsg, money, unitLabel } from "@/lib/format";
@@ -25,7 +26,7 @@ export default function Recipes({ businessId, data, reload }: { businessId: stri
   const costOf = (id: string) => data.margins.find((m) => m.recipe_id === id)?.unit_cost;
   return (
     <div className="space-y-4">
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      {err && <p className="text-sm text-rose-700">{err}</p>}
       <div className="flex flex-wrap gap-2">
         <button className="btn" onClick={() => create(false)}>+ Plato</button>
         <button className="btn-ghost" onClick={() => create(true)}>+ Preparación (salsa, masa, guarnición)</button>
@@ -37,10 +38,10 @@ export default function Recipes({ businessId, data, reload }: { businessId: stri
           <section key={String(sub)} className="space-y-2">
             <h2 className="font-bold text-stone-700">{sub ? "Preparaciones" : "Platos"}</h2>
             {list.map((r) => (
-              <button key={r.id} onClick={() => setSelected(r.id)} className="card flex w-full items-center justify-between text-left hover:border-teal-400">
+              <button key={r.id} onClick={() => setSelected(r.id)} className="card flex w-full items-center justify-between text-left hover:border-brand/40">
                 <span><span className="font-semibold">{r.name}</span>
-                  <span className="ml-2 text-xs text-stone-500">{data.items.filter((i) => i.recipe_id === r.id).length} ingredientes</span></span>
-                <span className="text-sm text-stone-600">{sub ? "" : `cuesta ${money(costOf(r.id))} · vendés a ${money(r.sale_price)}`}</span>
+                  <span className="ml-2 text-xs text-muted">{data.items.filter((i) => i.recipe_id === r.id).length} ingredientes</span></span>
+                <span className="text-sm text-muted">{sub ? "" : `cuesta ${money(costOf(r.id))} · vendés a ${money(r.sale_price)}`}</span>
               </button>
             ))}
           </section>
@@ -100,8 +101,8 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
 
   return (
     <div className="space-y-4">
-      <button className="text-sm font-semibold text-teal-700" onClick={back}>← Volver</button>
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      <button className="inline-flex items-center gap-1 text-sm font-semibold text-brand" onClick={back}><ArrowLeft className="h-4 w-4" />Volver</button>
+      {err && <p className="text-sm text-rose-700">{err}</p>}
       <div className="card grid gap-3 sm:grid-cols-2">
         <div><label className="label">Nombre</label><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onBlur={saveHeader} /></div>
         {recipe.is_subrecipe ? (
@@ -118,10 +119,10 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
 
       {!recipe.is_subrecipe && margins.length > 0 && (
         <div className="card flex flex-wrap gap-6">
-          <div><p className="text-xs text-stone-500">Costo por porción</p><p className="text-xl font-black">{money(margins[0].unit_cost)}</p></div>
+          <div><p className="text-xs text-muted">Costo por porción</p><p className="text-xl font-black">{money(margins[0].unit_cost)}</p></div>
           {margins.map((m) => (
-            <div key={m.channel_id}><p className="text-xs text-stone-500">Te queda en {m.channel}</p>
-              <p className={`text-xl font-black ${(m.profit_per_unit ?? 0) < 0 ? "text-red-700" : "text-teal-800"}`}>{money(m.profit_per_unit)}</p></div>
+            <div key={m.channel_id}><p className="text-xs text-muted">Te queda en {m.channel}</p>
+              <p className={`text-xl font-black ${(m.profit_per_unit ?? 0) < 0 ? "text-rose-700" : "text-brand"}`}>{money(m.profit_per_unit)}</p></div>
           ))}
         </div>
       )}
@@ -129,13 +130,13 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
       <div className="card space-y-2">
         <h3 className="font-bold">Ingredientes {recipe.is_subrecipe ? `(para ${recipe.yield_qty} ${unitLabel[recipe.yield_unit]})` : "(por porción)"}</h3>
         {items.map((i) => {
-          const name = i.ingredient_id ? data.ingredients.find((x) => x.id === i.ingredient_id)?.name : `🍲 ${data.recipes.find((x) => x.id === i.subrecipe_id)?.name}`;
+          const name = i.ingredient_id ? data.ingredients.find((x) => x.id === i.ingredient_id)?.name : `${data.recipes.find((x) => x.id === i.subrecipe_id)?.name} (preparación)`;
           return (
             <div key={i.id} className="flex items-center gap-2">
               <span className="flex-1">{name}</span>
               <input className="input w-28" type="number" step="any" min={0} defaultValue={i.qty} onBlur={(e) => Number(e.target.value) !== i.qty && updateQty(i.id, Number(e.target.value))} />
-              <span className="w-10 text-sm text-stone-500">{unitLabel[unitOf(i)]}</span>
-              <button className="btn-ghost px-3 py-1.5 text-sm" onClick={() => removeItem(i.id)}>✕</button>
+              <span className="w-10 text-sm text-muted">{unitLabel[unitOf(i)]}</span>
+              <button className="btn-ghost px-3 py-1.5 text-sm" onClick={() => removeItem(i.id)} aria-label="Quitar"><X className="h-4 w-4" /></button>
             </div>
           );
         })}
@@ -146,12 +147,12 @@ function Editor({ recipe, data, reload, back }: { recipe: Recipe; data: Business
             <optgroup label="Preparaciones">{data.recipes.filter((x) => x.is_subrecipe && x.id !== recipe.id).map((x) => <option key={x.id} value={`r:${x.id}`}>{x.name}</option>)}</optgroup>
           </select>
           <input className="input w-28" type="number" step="any" min={0} placeholder="Cantidad" value={qty} onChange={(e) => setQty(e.target.value)} />
-          <span className="w-10 text-sm text-stone-500">{unitLabel[pickedUnit]}</span>
+          <span className="w-10 text-sm text-muted">{unitLabel[pickedUnit]}</span>
           <button className="btn text-sm">Agregar</button>
         </form>
-        <p className="text-xs text-stone-500">¿No está el insumo? Agregalo en la pestaña Insumos.</p>
+        <p className="text-xs text-muted">¿No está el insumo? Agregalo en la pestaña Insumos.</p>
       </div>
-      <button className="text-sm text-red-700" onClick={removeRecipe}>Borrar {recipe.is_subrecipe ? "preparación" : "plato"}</button>
+      <button className="text-sm text-rose-700" onClick={removeRecipe}>Borrar {recipe.is_subrecipe ? "preparación" : "plato"}</button>
     </div>
   );
 }

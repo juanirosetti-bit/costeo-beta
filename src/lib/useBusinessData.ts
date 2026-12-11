@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { supabase, type Channel, type DishMargin, type Ingredient, type Recipe, type RecipeItem } from "./supabase";
+import { supabase, type Channel, type DishMargin, type Ingredient, type PriceChange, type Recipe, type RecipeItem } from "./supabase";
 
 export type BusinessData = {
-  channels: Channel[]; ingredients: Ingredient[]; recipes: Recipe[]; items: RecipeItem[]; margins: DishMargin[];
+  channels: Channel[]; ingredients: Ingredient[]; recipes: Recipe[]; items: RecipeItem[]; margins: DishMargin[]; history: PriceChange[];
 };
 
 export function useBusinessData(businessId: string | null) {
@@ -23,7 +23,13 @@ export function useBusinessData(businessId: string | null) {
     const it = recipeIds.length
       ? await sb.from("recipe_items").select("*").in("recipe_id", recipeIds)
       : { data: [], error: null };
-    const err = c.error ?? i.error ?? r.error ?? m.error ?? it.error;
+    const ingIds = (i.data ?? []).map((x) => x.id);
+    const since = new Date(Date.now() - 60 * 864e5).toISOString();
+    const h = ingIds.length
+      ? await sb.from("ingredient_price_history").select("ingredient_id,purchase_qty,purchase_price,created_at")
+        .in("ingredient_id", ingIds).gte("created_at", since).order("created_at")
+      : { data: [], error: null };
+    const err = c.error ?? i.error ?? r.error ?? m.error ?? it.error ?? h.error;
     if (err) { setError(err.message); return; }
     setError(null);
     const num = <T,>(rows: T[]) => rows.map((row) => {
@@ -33,7 +39,7 @@ export function useBusinessData(businessId: string | null) {
     });
     setData({
       channels: num(c.data ?? []), ingredients: num(i.data ?? []), recipes: num(r.data ?? []),
-      items: num(it.data ?? []), margins: num(m.data ?? []),
+      items: num(it.data ?? []), margins: num(m.data ?? []), history: num(h.data ?? []),
     });
   }, [businessId]);
 

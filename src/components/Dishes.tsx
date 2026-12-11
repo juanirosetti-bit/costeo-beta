@@ -1,99 +1,140 @@
 "use client";
 import { useMemo, useState } from "react";
+import { AlertTriangle, Camera, PencilLine, Search, UtensilsCrossed } from "lucide-react";
 import type { BusinessData } from "@/lib/useBusinessData";
 import { money, pct } from "@/lib/format";
+import { CostBar, StatusPill } from "@/components/ui/Kpi";
+
+type Sort = "food" | "profit" | "name";
 
 export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab: string) => void }) {
   const [channelId, setChannelId] = useState<string>(data.channels[0]?.id ?? "");
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<Sort>("food");
   const missingPrices = data.ingredients.filter((i) => !i.purchase_price);
   const dishes = data.recipes.filter((r) => !r.is_subrecipe);
 
-  const rows = useMemo(() => data.margins
-    .filter((m) => m.channel_id === channelId)
-    .sort((a, b) => (Number(b.food_cost_pct ?? 0) - Number(a.food_cost_pct ?? 0))), [data.margins, channelId]);
+  const rows = useMemo(() => {
+    const list = data.margins.filter((m) => m.channel_id === channelId && m.name.toLowerCase().includes(q.toLowerCase()));
+    return list.sort((a, b) =>
+      sort === "name" ? a.name.localeCompare(b.name)
+        : sort === "profit" ? Number(a.profit_per_unit ?? 1e12) - Number(b.profit_per_unit ?? 1e12)
+          : Number(b.food_cost_pct ?? -1) - Number(a.food_cost_pct ?? -1));
+  }, [data.margins, channelId, q, sort]);
 
   if (!dishes.length) {
     return (
-      <div className="card space-y-3 p-6 text-center">
-        <h2 className="text-xl font-bold">Todavía no cargaste platos</h2>
-        <p className="text-stone-600">Sacale una foto a tu carta y la IA arma los platos con una receta estimada. Después la corregís.</p>
-        <button className="btn" onClick={() => goTo("subir")}>Subir foto de la carta</button>
+      <div className="card flex flex-col items-center gap-3 p-10 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-mint"><UtensilsCrossed className="h-6 w-6" /></span>
+        <h2 className="text-xl font-extrabold">Todavía no cargaste platos</h2>
+        <p className="max-w-md text-sm text-muted">Sacale una foto a tu carta y la IA arma los platos con una receta estimada. Después la corregís.</p>
+        <button className="btn mt-2" onClick={() => goTo("subir")}><Camera className="h-4 w-4" />Subir foto de la carta</button>
       </div>
     );
   }
-
-  const losing = rows.filter((r) => (r.profit_per_unit ?? 0) < 0).length;
-  const overTarget = rows.filter((r) => r.food_cost_pct != null && r.food_cost_pct > r.target_food_cost_pct).length;
+  const target = rows[0]?.target_food_cost_pct ?? 30;
 
   return (
     <div className="space-y-4">
       {missingPrices.length > 0 && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
-          <p className="font-semibold">Te faltan precios de {missingPrices.length} insumo{missingPrices.length > 1 ? "s" : ""}, así que algunos costos están incompletos.</p>
-          <p className="mt-1 text-sm">{missingPrices.slice(0, 6).map((i) => i.name).join(", ")}{missingPrices.length > 6 ? "…" : ""}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button className="btn text-sm" onClick={() => goTo("subir")}>Subir foto de un ticket</button>
-            <button className="btn-ghost text-sm" onClick={() => goTo("insumos")}>Cargarlos a mano</button>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+          <AlertTriangle className="h-5 w-5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Te faltan precios de {missingPrices.length} insumo{missingPrices.length > 1 ? "s" : ""}: algunos costos están incompletos.</p>
+            <p className="truncate text-xs">{missingPrices.slice(0, 6).map((i) => i.name).join(", ")}{missingPrices.length > 6 ? "…" : ""}</p>
+          </div>
+          <div className="flex gap-2">
+            <button className="btn" onClick={() => goTo("subir")}><Camera className="h-4 w-4" />Subir ticket</button>
+            <button className="btn-ghost" onClick={() => goTo("insumos")}><PencilLine className="h-4 w-4" />A mano</button>
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {data.channels.map((c) => (
-          <button key={c.id} onClick={() => setChannelId(c.id)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${c.id === channelId ? "bg-stone-900 text-white" : "bg-white ring-1 ring-stone-200"}`}>
-            {c.name}{c.commission_pct > 0 ? ` (${pct(c.commission_pct)})` : ""}
-          </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="seg overflow-x-auto">
+          {data.channels.map((c) => (
+            <button key={c.id} data-on={c.id === channelId} onClick={() => setChannelId(c.id)} className="whitespace-nowrap">
+              {c.name}{c.commission_pct > 0 && <span className="text-xs font-normal opacity-70">{pct(c.commission_pct)}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="relative min-w-48 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input className="input pl-9" placeholder="Buscar plato" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <select className="input w-auto" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <option value="food">Ordenar: más caros de hacer</option>
+          <option value="profit">Ordenar: menos te dejan</option>
+          <option value="name">Ordenar: A-Z</option>
+        </select>
+      </div>
+
+      {/* Desktop table */}
+      <div className="card hidden overflow-hidden p-0 md:block">
+        <table className="w-full text-sm">
+          <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-muted">
+            <tr>
+              <th className="px-5 py-3 font-semibold">Plato</th>
+              <th className="px-3 py-3 text-right font-semibold">Te cuesta</th>
+              <th className="px-3 py-3 text-right font-semibold">Precio</th>
+              <th className="px-3 py-3 text-right font-semibold">Te queda</th>
+              <th className="w-48 px-3 py-3 font-semibold">Food cost <span className="normal-case">(objetivo {pct(target)})</span></th>
+              <th className="px-3 py-3 text-right font-semibold">Sugerido</th>
+              <th className="px-5 py-3 font-semibold">Estado</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr key={r.recipe_id} className="transition hover:bg-stone-50/70">
+                <td className="px-5 py-3.5"><p className="font-semibold">{r.name}</p><p className="text-xs text-muted">{r.category || "Sin categoría"}</p></td>
+                <td className="tabular px-3 text-right">{money(r.unit_cost)}</td>
+                <td className="tabular px-3 text-right">{money(r.channel_price)}</td>
+                <td className={`tabular px-3 text-right font-bold ${Number(r.profit_per_unit) < 0 ? "text-rose-700" : ""}`}>{money(r.profit_per_unit)}</td>
+                <td className="px-3"><div className="flex items-center gap-2"><CostBar value={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} />
+                  <span className="tabular w-10 text-right text-xs font-semibold">{pct(r.food_cost_pct == null ? null : Math.round(Number(r.food_cost_pct)))}</span></div></td>
+                <td className="tabular px-3 text-right font-semibold text-brand">{money(r.suggested_price)}</td>
+                <td className="px-5"><StatusPill food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile cards */}
+      <div className="space-y-2 md:hidden">
+        {rows.map((r) => (
+          <div key={r.recipe_id} className="card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0"><p className="truncate font-semibold">{r.name}</p><p className="text-xs text-muted">{r.category || "Sin categoría"}</p></div>
+              <StatusPill food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} />
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+              <Cell label="Te cuesta" value={money(r.unit_cost)} />
+              <Cell label="Precio" value={money(r.channel_price)} />
+              <Cell label="Te queda" value={money(r.profit_per_unit)} strong bad={Number(r.profit_per_unit) < 0} />
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <CostBar value={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} />
+              <span className="tabular w-10 text-right text-xs font-semibold">{pct(r.food_cost_pct == null ? null : Math.round(Number(r.food_cost_pct)))}</span>
+            </div>
+            <p className="mt-2 text-xs text-muted">Precio sugerido: <span className="font-semibold text-brand">{money(r.suggested_price)}</span></p>
+          </div>
         ))}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Platos" value={String(rows.length)} />
-        <Stat label="Por encima del costo objetivo" value={String(overTarget)} warn={overTarget > 0} />
-        <Stat label="Con pérdida en este canal" value={String(losing)} warn={losing > 0} />
-      </div>
-
-      <div className="space-y-2">
-        {rows.map((r) => {
-          const bad = (r.profit_per_unit ?? 0) < 0;
-          const high = r.food_cost_pct != null && r.food_cost_pct > r.target_food_cost_pct;
-          return (
-            <div key={r.recipe_id} className={`card flex flex-wrap items-center gap-x-6 gap-y-2 ${bad ? "border-red-300 bg-red-50" : high ? "border-amber-300" : ""}`}>
-              <div className="min-w-40 flex-1">
-                <p className="font-bold">{r.name}</p>
-                <p className="text-xs text-stone-500">{r.category || "Sin categoría"}</p>
-              </div>
-              <Cell label="Te cuesta" value={money(r.unit_cost)} />
-              <Cell label="Precio" value={money(r.channel_price)} />
-              <Cell label="Te queda" value={money(r.profit_per_unit)} strong className={bad ? "text-red-700" : "text-teal-800"} />
-              <Cell label="Costo / precio" value={pct(r.food_cost_pct)} className={high ? "text-amber-700" : ""} />
-              <Cell label="Precio sugerido" value={money(r.suggested_price)} hint={`para ${pct(r.target_food_cost_pct)} de costo`} />
-            </div>
-          );
-        })}
-      </div>
-      <p className="text-xs text-stone-500">
-        &quot;Te queda&quot; = precio menos comisión del canal menos costo de ingredientes. No incluye sueldos, alquiler ni packaging.
-        El precio sugerido apunta a que los ingredientes sean el {pct(rows[0]?.target_food_cost_pct ?? 30)} de lo que cobrás, después de la comisión.
+      <p className="text-xs text-muted">
+        &quot;Te queda&quot; = precio menos comisión del canal menos ingredientes. No incluye sueldos, alquiler ni packaging.
+        El precio sugerido busca que los ingredientes sean el {pct(target)} de lo que cobrás, después de la comisión.
       </p>
     </div>
   );
 }
 
-function Stat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+function Cell({ label, value, strong, bad }: { label: string; value: string; strong?: boolean; bad?: boolean }) {
   return (
-    <div className={`card ${warn ? "border-amber-300 bg-amber-50" : ""}`}>
-      <p className="text-sm text-stone-500">{label}</p>
-      <p className="text-2xl font-black">{value}</p>
-    </div>
-  );
-}
-function Cell({ label, value, strong, className = "", hint }: { label: string; value: string; strong?: boolean; className?: string; hint?: string }) {
-  return (
-    <div className="min-w-24">
-      <p className="text-xs text-stone-500">{label}</p>
-      <p className={`${strong ? "text-lg font-black" : "font-semibold"} ${className}`}>{value}</p>
-      {hint && <p className="text-[11px] text-stone-400">{hint}</p>}
+    <div>
+      <p className="text-[11px] uppercase tracking-wide text-muted">{label}</p>
+      <p className={`tabular ${strong ? "font-extrabold" : "font-semibold"} ${bad ? "text-rose-700" : ""}`}>{value}</p>
     </div>
   );
 }

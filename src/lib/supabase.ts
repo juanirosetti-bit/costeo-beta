@@ -34,3 +34,4 @@ export type DishMargin = {
   channel_id: string; channel: string; commission_pct: number; channel_price: number | null;
   profit_per_unit: number | null; food_cost_pct: number | null; target_food_cost_pct: number; suggested_price: number;
 };
+export type PriceChange = { ingredient_id: string; purchase_qty: number; purchase_price: number; created_at: string };
