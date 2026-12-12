@@ -22,7 +22,7 @@ export default function Home() {
         <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-6 md:pb-24">
           <header className="flex items-center justify-between">
             <Logo dark />
-            <a href="#entrar" className="text-sm font-semibold text-white/80 hover:text-white">Ya tengo cuenta</a>
+            <a href="#login" className="text-sm font-semibold text-white/80 hover:text-white">Ya tengo cuenta</a>
           </header>
           <div className="mt-12 grid items-center gap-12 md:mt-16 md:grid-cols-[1.1fr_.9fr]">
             <div>
@@ -89,6 +89,12 @@ function AuthCard() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onHash = () => { if (location.hash === "#login") { setMode("login"); setMsg(null); document.getElementById("entrar")?.scrollIntoView({ behavior: "smooth" }); } };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
