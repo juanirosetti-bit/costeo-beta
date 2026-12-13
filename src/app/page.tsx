@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, ChevronDown, Lock, TrendingUp } from "lucide-react";
+import {
+  ArrowRight, Beef, Beer, Bike, CakeSlice, Check, ChefHat, ChevronDown, Coffee, Croissant, Drumstick, Fish, Flame, IceCreamCone, Lock, Pizza,
+  Salad, Sandwich, Soup, Store, TrendingUp, Utensils, Wheat, type LucideIcon,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { errMsg } from "@/lib/format";
 import { BRAND } from "@/lib/brand";
@@ -9,10 +12,21 @@ import { Logo } from "@/components/ui/Logo";
 
 const ars = (n: number) => (n < 0 ? "-$" : "$") + Math.round(Math.abs(n)).toLocaleString("es-AR");
 
-const QUOTES = [
-  { q: "Terminás trabajando al costo.", who: "Dueño de una pizzería, sobre las promos de las apps", src: "La Capital" },
-  { q: "De cada 10 millones de pesos de facturación, ellos se llevaban entre 4,5 y cinco millones.", who: "Cámara de hamburgueserías, sobre PedidosYa", src: "Letra P" },
-  { q: "La rentabilidad histórica del 20% o 25% quedó en el tiempo.", who: "Asociación gastronómica de Rosario", src: "La Capital" },
+const QUOTES: { q: string; who: string; place: string; src: string; url: string; icon: LucideIcon }[] = [
+  { q: "Terminás trabajando al costo.", who: "Dueño de una pizzería", place: "Rosario, sobre las promos de las apps", src: "La Capital",
+    url: "https://www.lacapital.com.ar/la-ciudad/apps-delivery-las-promociones-ponen-alerta-los-comerciantes-n10160252.html", icon: Pizza },
+  { q: "De cada 10 millones de pesos de facturación, ellos se llevaban entre 4,5 y cinco millones.", who: "Cámara de hamburgueserías", place: "Rosario, sobre PedidosYa", src: "Letra P",
+    url: "https://www.letrap.com.ar/economia/rosario-pedidosya-se-queda-el-35-la-recaudacion-y-desata-una-guerra-los-gastronomicos-n5423159", icon: Beef },
+  { q: "La rentabilidad histórica del 20% o 25% quedó en el tiempo.", who: "Asociación gastronómica", place: "Rosario, sobre los márgenes de hoy", src: "La Capital",
+    url: "https://www.lacapital.com.ar/negocios/gastronomia-rosarina-modo-supervivencia-menos-rentabilidad-mas-costos-y-una-receta-no-cerrar-n10270966.html", icon: Store },
+];
+
+/** Rubros para los que sirve: cinta que gira en bucle. */
+const RUBROS: [string, LucideIcon][] = [
+  ["Hamburgueserías", Beef], ["Pizzerías", Pizza], ["Sushi", Fish], ["Empanadas", Croissant], ["Dark kitchens", Bike],
+  ["Cafeterías", Coffee], ["Heladerías", IceCreamCone], ["Rotiserías", Drumstick], ["Parrillas", Flame], ["Pastas", Wheat],
+  ["Lomiterías", Sandwich], ["Comida saludable", Salad], ["Bodegones", Soup], ["Pastelerías", CakeSlice], ["Cervecerías", Beer],
+  ["Milanesas", Utensils], ["Panaderías", Wheat], ["Cocina de autor", ChefHat], ["Pollerías", Drumstick], ["Locales de barrio", Store],
 ];
 
 const TICKET_ROWS = [
@@ -84,14 +98,34 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Rubros en bucle */}
+      <section aria-label="Para qué locales sirve" className="border-b border-line bg-white py-5">
+        <p className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-muted">Hecho para locales de comida que venden por delivery</p>
+        <div className="marquee overflow-hidden">
+          <div className="marquee-track flex w-max">
+            {[...RUBROS, ...RUBROS].map(([name, Icon], i) => (
+              <span key={i} aria-hidden={i >= RUBROS.length} className="mr-3 inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-canvas px-4 py-2 text-sm font-semibold">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-forest text-mint"><Icon className="h-4 w-4" /></span>{name}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Frases */}
       <section className="mx-auto max-w-6xl px-5 pt-14">
-        <p className="text-sm font-bold uppercase tracking-wider text-brand">Lo que dicen los dueños</p>
+        <p className="text-sm font-bold uppercase tracking-wider text-brand">Lo que dicen los dueños en los medios</p>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           {QUOTES.map((x) => (
-            <figure key={x.q} className="card p-6">
-              <blockquote className="font-display text-lg font-bold leading-snug">&ldquo;{x.q}&rdquo;</blockquote>
-              <figcaption className="mt-3 text-sm text-muted">{x.who}. {x.src}</figcaption>
+            <figure key={x.q} className="card flex flex-col p-6">
+              <blockquote className="flex-1 font-display text-lg font-bold leading-snug">&ldquo;{x.q}&rdquo;</blockquote>
+              <figcaption className="mt-5 flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-mint"><x.icon className="h-5 w-5" /></span>
+                <span className="min-w-0 text-sm">
+                  <span className="block font-semibold">{x.who}</span>
+                  <span className="block text-muted">{x.place} · <a href={x.url} target="_blank" rel="noreferrer" className="underline decoration-line underline-offset-2 hover:text-ink">{x.src}</a></span>
+                </span>
+              </figcaption>
             </figure>
           ))}
         </div>
