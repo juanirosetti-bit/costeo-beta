@@ -8,6 +8,7 @@ import {
 import { supabase, type Business } from "@/lib/supabase";
 import { useBusinessData } from "@/lib/useBusinessData";
 import { errMsg, money } from "@/lib/format";
+import { continueTarget } from "@/lib/pay";
 import { BRAND } from "@/lib/brand";
 import { Logo } from "@/components/ui/Logo";
 import Overview from "@/components/Overview";
@@ -58,6 +59,7 @@ export default function AppPage() {
   const trialOver = msLeft <= 0;
   const daysLeft = Math.min(3, Math.ceil((msLeft - 5 * 60e3) / 864e5));
   const trialShort = trialOver ? "Terminó" : hoursLeft >= 24 ? `${daysLeft} día${daysLeft === 1 ? "" : "s"}` : `${hoursLeft} h`;
+  const pay = continueTarget(business);
   const trialText = trialOver ? "Prueba terminada" : `${trialShort} de prueba`;
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   const go = (t: string) => { setTab(t); window.scrollTo({ top: 0 }); };
@@ -87,7 +89,7 @@ export default function AppPage() {
           })}
         </nav>
         <div className="mt-auto space-y-3">
-          <TrialCard over={trialOver} text={trialText} hoursLeft={hoursLeft} onFeedback={() => go("opinion")} />
+          <TrialCard over={trialOver} text={trialText} hoursLeft={hoursLeft} onFeedback={() => go("opinion")} pay={pay} />
           <button onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-white/60 hover:bg-white/5 hover:text-white">
             <LogOut className="h-4 w-4" /> Salir
           </button>
@@ -111,15 +113,18 @@ export default function AppPage() {
           <h1 className="text-2xl font-extrabold md:text-3xl">{current.title}</h1>
           <p className="text-sm text-muted">{current.sub}</p>
         </div>
-        {trialOver && tab !== "opinion" && (
-          <div className="mb-5 flex flex-col gap-3 rounded-2xl bg-forest p-4 text-white sm:flex-row sm:items-center">
-            <MessageSquareHeart className="hidden h-6 w-6 shrink-0 text-mint sm:block" />
-            <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">Tu prueba terminó. ¿Seguimos?</span> Te mantenemos los números al día cada semana por {money(BRAND.pricePerLocation)} por local al mes.</p>
+        {(trialOver || hoursLeft < 24) && tab !== "opinion" && (
+          <div className={`mb-5 flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center ${trialOver ? "bg-forest text-white" : "border border-mint/50 bg-mint/10 text-ink"}`}>
+            <MessageSquareHeart className={`hidden h-6 w-6 shrink-0 sm:block ${trialOver ? "text-mint" : "text-brand"}`} />
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="font-semibold">{trialOver ? "Tu prueba terminó. ¿Seguimos?" : `Te quedan ${hoursLeft} h de prueba.`}</span>{" "}
+              {money(BRAND.pricePerLocation)} por local al mes. Sin contrato: lo cancelás cuando quieras.{!trialOver && " Tus platos y precios quedan guardados."}
+            </p>
             <div className="flex flex-wrap gap-2">
-              {BRAND.whatsapp
-                ? <a className="btn-mint" target="_blank" rel="noreferrer" href={`https://wa.me/${BRAND.whatsapp}?text=${encodeURIComponent(`Hola! Quiero seguir con ${BRAND.name} para ${business.name} (${business.locations_count} local${business.locations_count === 1 ? "" : "es"}).`)}`}>Quiero seguir</a>
-                : <button className="btn-mint" onClick={() => go("opinion")}>Quiero seguir</button>}
-              <button className="rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:text-white" onClick={() => go("opinion")}>Contanos qué te pareció</button>
+              {pay
+                ? <a className={trialOver ? "btn-mint" : "btn"} target="_blank" rel="noreferrer" href={pay.href}>{pay.label}</a>
+                : <button className={trialOver ? "btn-mint" : "btn"} onClick={() => go("opinion")}>Quiero seguir</button>}
+              {trialOver && <button className="rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:text-white" onClick={() => go("opinion")}>Contanos qué te pareció</button>}
             </div>
           </div>
         )}
@@ -162,7 +167,7 @@ export default function AppPage() {
   );
 }
 
-function TrialCard({ over, text, hoursLeft, onFeedback }: { over: boolean; text: string; hoursLeft: number; onFeedback: () => void }) {
+function TrialCard({ over, text, hoursLeft, onFeedback, pay }: { over: boolean; text: string; hoursLeft: number; onFeedback: () => void; pay: ReturnType<typeof continueTarget> }) {
   const pctLeft = Math.min(100, (hoursLeft / 72) * 100);
   return (
     <div className="rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
@@ -170,7 +175,8 @@ function TrialCard({ over, text, hoursLeft, onFeedback }: { over: boolean; text:
         <span className="inline-flex items-center gap-1.5 font-semibold text-white/80"><Clock className="h-3.5 w-3.5 text-mint" />{text}</span>
       </div>
       <div className="mt-2 h-1.5 rounded-full bg-white/10"><div className="h-1.5 rounded-full bg-mint" style={{ width: `${over ? 0 : pctLeft}%` }} /></div>
-      <button onClick={onFeedback} className="mt-3 w-full rounded-lg bg-mint/15 py-1.5 text-xs font-semibold text-mint hover:bg-mint/25">
+      {pay && <a href={pay.href} target="_blank" rel="noreferrer" className="mt-3 block w-full rounded-lg bg-mint py-1.5 text-center text-xs font-bold text-forest hover:brightness-95">{over ? "Seguir usándolo" : "Dejarlo andando"}</a>}
+      <button onClick={onFeedback} className="mt-2 w-full rounded-lg bg-mint/15 py-1.5 text-xs font-semibold text-mint hover:bg-mint/25">
         {over ? "Contanos qué te pareció" : "Dejanos tu opinión"}
       </button>
     </div>

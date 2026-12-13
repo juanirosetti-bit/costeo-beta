@@ -10,6 +10,7 @@ import { errMsg } from "@/lib/format";
 import { BRAND } from "@/lib/brand";
 import { Logo } from "@/components/ui/Logo";
 import { LogoMarquee } from "@/components/LogoMarquee";
+import { ProfitChart } from "@/components/home/ProfitChart";
 import type { StripData } from "@/lib/logoStrip";
 
 const ars = (n: number) => (n < 0 ? "-$" : "$") + Math.round(Math.abs(n)).toLocaleString("es-AR");
@@ -59,6 +60,7 @@ const FAQS = [
   { q: "¿Y si mis porciones son otras?", a: "Te mostramos los gramos de cada plato desde el principio y los cambiás con un toque. Todo se recalcula al instante." },
   { q: "Ya uso Fudo, Maxirest o Datalive. ¿Tengo que cambiar de sistema?", a: `No. ${BRAND.name} no es un sistema de caja: se usa al lado del que ya tenés y te dice cuánto te deja cada plato en cada canal.` },
   { q: "Tengo varios locales, ¿sirve?", a: "Sí. Está pensado para cadenas de 2 a 10 locales que venden en el salón, por WhatsApp y en las apps." },
+  { q: "¿Cómo pago si me sirve?", a: `Con Mercado Pago, ${"$"}${BRAND.pricePerLocation.toLocaleString("es-AR")} por local al mes. Es una suscripción sin contrato: la cancelás cuando quieras desde tu cuenta de Mercado Pago. Durante la prueba no te pedimos tarjeta.` },
   { q: "¿Qué hacen con mis datos?", a: "Nada. Tus recetas y tus costos son tuyos y no los compartimos con nadie." },
 ];
 
@@ -218,14 +220,12 @@ export default function HomeClient({ strip }: { strip: StripData }) {
         </div>
       </section>
 
-      {/* Calculadora */}
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 md:grid-cols-[.9fr_1.1fr]">
-        <div>
-          <p className="text-sm font-bold uppercase tracking-wider text-brand">Probalo ahora</p>
-          <h2 className="mt-2 text-3xl font-extrabold md:text-4xl">Hacé la cuenta con tu plato más vendido.</h2>
-          <p className="mt-4 text-muted">Esto es un plato y un canal. Adentro de {BRAND.name} lo ves para toda tu carta, en todos tus canales, y se recalcula solo cada vez que subís un ticket.</p>
-        </div>
-        <div className="rounded-3xl bg-forest p-3 md:p-4"><Calculator /></div>
+      {/* Gráfico: hoy vs con los cambios */}
+      <section id="cuenta" className="mx-auto max-w-6xl scroll-mt-6 px-5 pb-16">
+        <p className="text-sm font-bold uppercase tracking-wider text-brand">Hacé la cuenta con tus números</p>
+        <h2 className="mt-2 max-w-3xl text-3xl font-extrabold md:text-4xl">Cuánto te queda hoy, y cuánto te quedaría con tres cambios chicos.</h2>
+        <p className="mt-3 max-w-2xl text-muted">Viene cargado con un ejemplo. Tocá los pedidos por mes o cambialo por tus números, y mové los cambios. Adentro de {BRAND.name} cada cambio sale de tus platos reales.</p>
+        <div className="mt-8"><ProfitChart /></div>
       </section>
 
       {/* Cómo funciona */}
@@ -270,7 +270,7 @@ export default function HomeClient({ strip }: { strip: StripData }) {
             <h2 className="text-3xl font-extrabold md:text-4xl">Probalo con tus platos. 3 días gratis, sin tarjeta.</h2>
             <p className="mt-3 text-forest/80">En 2 minutos ves cuánto te queda por tu plato más vendido. Después, {ars(BRAND.pricePerLocation)} por local al mes si te sirve. Si no, no pagás nada.</p>
             <ul className="mt-5 space-y-2 text-sm font-semibold">
-              {["Receta típica de tu rubro con los gramos ya cargados", "Comisión, impuestos y packaging ya restados", "Foto del ticket o de la lista de precios para actualizar"].map((t) => (
+              {["Receta típica de tu rubro con los gramos ya cargados", "Comisión, impuestos y packaging ya restados", "Si te sirve, pagás con Mercado Pago. Sin contrato, cancelás cuando quieras"].map((t) => (
                 <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4" />{t}</li>
               ))}
             </ul>
@@ -285,68 +285,6 @@ export default function HomeClient({ strip }: { strip: StripData }) {
           <span className="inline-flex items-center gap-1.5"><Lock className="h-4 w-4" /> Tus recetas son tuyas. No las compartimos con nadie.</span>
         </div>
       </footer>
-    </div>
-  );
-}
-
-function Calculator() {
-  const [v, setV] = useState({ price: "14900", cost: "5200", fee: "30", promo: "20", pack: "650", tax: "5" });
-  const n = (k: keyof typeof v) => Math.max(0, Number(v[k]) || 0);
-  const r = (() => {
-    const price = n("price");
-    const calc = (promo: number) => {
-      const sold = price * (1 - promo / 100);
-      const com = (sold * n("fee")) / 100, tx = (sold * n("tax")) / 100;
-      return { sold, com, tx, left: sold - com - tx - n("pack") - n("cost") };
-    };
-    const now = calc(n("promo")), noPromo = calc(0);
-    const total = price || 1;
-    const parts = [
-      { l: "Ingredientes", v: n("cost"), c: "bg-stone-400" },
-      { l: "Comisión", v: now.com, c: "bg-amber-400" },
-      { l: "Promo", v: price - now.sold, c: "bg-rose-500" },
-      { l: "Impuestos", v: now.tx, c: "bg-indigo-400" },
-      { l: "Packaging", v: n("pack"), c: "bg-yellow-700/50" },
-      { l: "Te queda", v: Math.max(0, now.left), c: "bg-brand" },
-    ].map((p) => ({ ...p, w: Math.max(0, Math.min(100, (p.v / total) * 100)) }));
-    return { now, noPromo, parts, price };
-  })();
-  const loss = r.now.left < 0, thin = !loss && r.now.left < r.price * 0.15;
-  const field = (k: keyof typeof v, label: string) => (
-    <label className="block">
-      <span className="label">{label}</span>
-      <input className="input tabular text-base font-semibold" type="number" min={0} inputMode="numeric" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
-    </label>
-  );
-  return (
-    <div className="rounded-3xl bg-white p-5 text-ink shadow-2xl shadow-black/30 md:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-extrabold">Calculadora de un pedido</h2>
-        <span className="text-xs text-muted">Cambiá los números por los tuyos</span>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        {field("price", "Precio en la app $")}
-        {field("cost", "Ingredientes $")}
-        {field("fee", "Comisión de la app %")}
-        {field("promo", "Descuento de la promo %")}
-        {field("pack", "Packaging y bolsa $")}
-        {field("tax", "Impuestos y cobro %")}
-      </div>
-      <div className={`mt-4 rounded-2xl p-4 ${loss ? "bg-rose-50" : thin ? "bg-amber-50" : "bg-emerald-50"}`}>
-        <p className="text-sm font-semibold text-stone-700">{loss ? "Con esta promo perdés por pedido" : "Te quedan por pedido"}</p>
-        <p className={`tabular font-display text-4xl font-extrabold ${loss ? "text-rose-700" : thin ? "text-amber-800" : "text-forest"}`}>{ars(r.now.left)}</p>
-        <div className="mt-3 flex h-3.5 overflow-hidden rounded-full bg-line">
-          {r.parts.map((p) => <div key={p.l} className={p.c} style={{ width: `${p.w}%` }} />)}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-700">
-          {r.parts.map((p) => <span key={p.l} className="tabular inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${p.c}`} />{p.l} {ars(p.v)}</span>)}
-        </div>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-line p-3"><p className="text-xs font-semibold text-muted">Sin la promo te quedarían</p><p className="tabular text-lg font-extrabold">{ars(r.noPromo.left)}</p></div>
-        <div className="rounded-xl border border-line p-3"><p className="text-xs font-semibold text-muted">En un mes (600 pedidos)</p><p className={`tabular text-lg font-extrabold ${loss ? "text-rose-700" : ""}`}>{ars(r.now.left * 600)}</p></div>
-      </div>
-      <a href="#probar" className="btn mt-4 w-full py-3">Hacé esta cuenta con toda tu carta <ArrowRight className="h-4 w-4" /></a>
     </div>
   );
 }
