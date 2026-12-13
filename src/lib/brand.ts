@@ -11,6 +11,6 @@ export const BRAND = {
    */
   paymentLink: "",
   /** Alias para transferir y nombre del titular de la cuenta. Si están, la app los muestra al final de la prueba. */
-  alias: "",
-  aliasHolder: "",
+  alias: "RINDEAPP",
+  aliasHolder: "JUAN IGNACIO ROSETTI LAVIGNE.",
 } as const;
