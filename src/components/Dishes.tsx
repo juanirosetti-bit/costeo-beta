@@ -5,13 +5,14 @@ import type { BusinessData } from "@/lib/useBusinessData";
 import { money, pct } from "@/lib/format";
 import { CostBar, StatusPill } from "@/components/ui/Kpi";
 import { incompleteRecipes } from "@/lib/incomplete";
+import { actionFor } from "@/lib/margins";
 
 type Sort = "food" | "profit" | "name";
 
 export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab: string) => void }) {
   const [channelId, setChannelId] = useState<string>(data.channels[0]?.id ?? "");
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<Sort>("food");
+  const [sort, setSort] = useState<Sort>("profit");
   const missingPrices = data.ingredients.filter((i) => !i.purchase_price);
   const dishes = data.recipes.filter((r) => !r.is_subrecipe);
   const incomplete = useMemo(() => incompleteRecipes(data), [data]);
@@ -35,7 +36,6 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
       </div>
     );
   }
-  const target = rows[0]?.target_food_cost_pct ?? 30;
 
   return (
     <div className="space-y-4">
@@ -66,8 +66,8 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
           <input className="input pl-9" placeholder="Buscar plato" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <select className="input w-auto" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-          <option value="food">Ordenar: más caros de hacer</option>
           <option value="profit">Ordenar: menos te dejan</option>
+          <option value="food">Ordenar: más caros de hacer</option>
           <option value="name">Ordenar: A-Z</option>
         </select>
       </div>
@@ -81,8 +81,8 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
               <th className="px-3 py-3 text-right font-semibold">Te cuesta</th>
               <th className="px-3 py-3 text-right font-semibold">Precio</th>
               <th className="px-3 py-3 text-right font-semibold">Te queda</th>
-              <th className="w-48 px-3 py-3 font-semibold">Food cost <span className="normal-case">(objetivo {pct(target)})</span></th>
-              <th className="px-3 py-3 text-right font-semibold">Sugerido</th>
+              <th className="w-48 px-3 py-3 font-semibold">Ingredientes / precio</th>
+              <th className="px-3 py-3 font-semibold">Qué hacer</th>
               <th className="px-5 py-3 font-semibold">Estado</th>
             </tr>
           </thead>
@@ -95,8 +95,8 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
                 <td className={`tabular px-3 text-right font-bold ${Number(r.profit_per_unit) < 0 ? "text-rose-700" : ""}`}>{money(r.profit_per_unit)}</td>
                 <td className="px-3"><div className="flex items-center gap-2"><CostBar value={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} />
                   <span className="tabular w-10 text-right text-xs font-semibold">{pct(r.food_cost_pct == null ? null : Math.round(Number(r.food_cost_pct)))}</span></div></td>
-                <td className="tabular px-3 text-right font-semibold text-brand">{money(r.suggested_price)}</td>
-                <td className="px-5"><StatusPill missing={r.missing} noPrice={r.channel_price == null} food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} /></td>
+                <td className="max-w-56 px-3"><Todo r={r} data={data} /></td>
+                <td className="px-5"><Status r={r} data={data} /></td>
               </tr>
             ))}
           </tbody>
@@ -109,7 +109,7 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
           <div key={r.recipe_id} className="card p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0"><p className="truncate font-semibold">{r.name}</p><p className="text-xs text-muted">{r.category || "Sin categoría"}</p></div>
-              <StatusPill missing={r.missing} noPrice={r.channel_price == null} food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} />
+              <Status r={r} data={data} />
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
               <Cell label="Te cuesta" value={money(r.unit_cost)} />
@@ -120,17 +120,31 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
               <CostBar value={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} />
               <span className="tabular w-10 text-right text-xs font-semibold">{pct(r.food_cost_pct == null ? null : Math.round(Number(r.food_cost_pct)))}</span>
             </div>
-            <p className="mt-2 text-xs text-muted">Precio sugerido: <span className="font-semibold text-brand">{money(r.suggested_price)}</span></p>
+            <div className="mt-2"><Todo r={r} data={data} long /></div>
           </div>
         ))}
       </div>
 
       <p className="text-xs text-muted">
-        &quot;Te queda&quot; = precio menos comisión del canal menos ingredientes. No incluye sueldos, alquiler ni packaging.
-        El precio sugerido busca que los ingredientes sean el {pct(target)} de lo que cobrás, después de la comisión.
+        &quot;Te queda&quot; = precio menos comisión de la app, impuestos y cobro, packaging e ingredientes. No incluye sueldos ni alquiler.
+        Cambiá comisiones, impuestos y packaging en Canales de venta.
       </p>
     </div>
   );
+}
+
+function Todo({ r, data, long }: { r: BusinessData["margins"][number] & { missing: boolean }; data: BusinessData; long?: boolean }) {
+  if (r.missing) return <span className="text-xs text-muted">Cargá los precios que faltan</span>;
+  const a = actionFor(r, data.margins, data.items, data.ingredients);
+  if (!a) return <span className="text-xs text-muted">{r.channel_price == null ? "Poné el precio de venta" : "Está bien así"}</span>;
+  return <p className={`text-xs font-semibold ${a.tone === "bad" ? "text-rose-700" : "text-amber-800"}`} title={a.long}>{long ? a.long : a.short}</p>;
+}
+
+function Status({ r, data }: { r: BusinessData["margins"][number] & { missing: boolean }; data: BusinessData }) {
+  if (r.missing || r.channel_price == null) return <StatusPill missing={r.missing} noPrice food={null} target={30} profit={null} />;
+  const a = actionFor(r, data.margins, data.items, data.ingredients);
+  if (!a) return <span className="chip bg-emerald-50 text-emerald-800">Bien</span>;
+  return a.tone === "bad" ? <span className="chip bg-rose-100 text-rose-800">Pierde plata</span> : <span className="chip bg-amber-100 text-amber-800">Te deja poco</span>;
 }
 
 function Cell({ label, value, strong, bad }: { label: string; value: string; strong?: boolean; bad?: boolean }) {

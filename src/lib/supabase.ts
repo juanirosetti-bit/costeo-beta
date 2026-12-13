@@ -19,7 +19,11 @@ export type Business = {
   id: string; name: string; city: string | null; locations_count: number;
   trial_ends_at: string; created_at: string;
 };
-export type Channel = { id: string; business_id: string; name: string; commission_pct: number; price_markup_pct: number };
+export type Channel = {
+  id: string; business_id: string; name: string; commission_pct: number; price_markup_pct: number;
+  /** Columnas opcionales: si la base todavía no las tiene, se guardan en el navegador (ver lib/margins). */
+  fees_pct?: number; packaging_cost?: number;
+};
 export type Ingredient = {
   id: string; business_id: string; name: string; base_unit: Unit; purchase_desc: string | null;
   purchase_qty: number; purchase_price: number; waste_pct: number; price_updated_at: string;
