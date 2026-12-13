@@ -1,17 +1,19 @@
 "use client";
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Bike, Camera, CheckCircle2, Circle, Coins, Flame, Gauge, PackageSearch, ReceiptText, Trophy,
+  AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Bike, Camera, CheckCircle2, Coins, Flame, Gauge, PackageSearch, ReceiptText, Trophy,
 } from "lucide-react";
 import type { BusinessData } from "@/lib/useBusinessData";
 import { money, pct } from "@/lib/format";
 import { CostBar, Kpi, Ring } from "@/components/ui/Kpi";
 import { incompleteRecipes } from "@/lib/incomplete";
+import { actionFor } from "@/lib/margins";
+import QuickStart from "@/components/QuickStart";
 
 const unitCost = (i: { purchase_price: number; purchase_qty: number; waste_pct: number }) =>
   i.purchase_qty > 0 ? i.purchase_price / i.purchase_qty / Math.max(0.05, 1 - (i.waste_pct || 0) / 100) : 0;
 
-export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t: string) => void }) {
+export default function Overview({ businessId, data, goTo, reload }: { businessId: string; data: BusinessData; goTo: (t: string) => void; reload: () => Promise<void> }) {
   const [channelId, setChannelId] = useState(data.channels[0]?.id ?? "");
   const [now] = useState(() => Date.now());
   const dishes = data.recipes.filter((r) => !r.is_subrecipe);
@@ -24,13 +26,15 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
     const target = rows[0]?.target_food_cost_pct ?? 30;
     const avgFood = priced.length ? priced.reduce((s, r) => s + Number(r.food_cost_pct), 0) / priced.length : null;
     const avgProfit = priced.length ? priced.reduce((s, r) => s + Number(r.profit_per_unit ?? 0), 0) / priced.length : null;
-    const red = priced.filter((r) => Number(r.food_cost_pct) > r.target_food_cost_pct || Number(r.profit_per_unit) < 0);
+    const red = priced.filter((r) => actionFor(r, ok, data.items, data.ingredients));
     const ranked = [...priced].sort((a, b) => Number(b.profit_per_unit) - Number(a.profit_per_unit));
 
     // Alerts across every channel
     const alerts = ok
-      .filter((r) => r.food_cost_pct != null && (Number(r.profit_per_unit) < 0 || Number(r.food_cost_pct) > r.target_food_cost_pct + 8))
-      .sort((a, b) => Number(a.profit_per_unit) - Number(b.profit_per_unit)).slice(0, 6);
+      .map((r) => ({ r, a: actionFor(r, ok, data.items, data.ingredients) }))
+      .filter((x) => x.a)
+      .sort((x, y) => (x.a!.tone === y.a!.tone ? Number(x.r.profit_per_unit) - Number(y.r.profit_per_unit) : x.a!.tone === "bad" ? -1 : 1))
+      .slice(0, 6);
 
     // Price moves: last vs previous purchase per ingredient
     const byIng = new Map<string, { price: number; at: string }[]>();
@@ -74,7 +78,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
     return { incompleteCount: dishes.filter((d) => incomplete.has(d.id)).length, rows, priced, target, avgFood, avgProfit, red, ranked, alerts, moves, heavy, perChannel, maxProfit, fresh, missing };
   }, [data, channelId, dishes, now]);
 
-  if (!dishes.length) return <Onboarding hasIngredients={data.ingredients.length > 0} goTo={goTo} />;
+  if (!dishes.length) return <QuickStart businessId={businessId} data={data} reload={reload} goTo={goTo} />;
 
   const channelName = data.channels.find((c) => c.id === channelId)?.name ?? "";
   const foodTone = m.avgFood == null ? "default" : m.avgFood <= m.target ? "good" : m.avgFood <= m.target + 8 ? "warn" : "bad";
@@ -103,13 +107,13 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
       )}
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <Kpi icon={Gauge} label="Food cost promedio" value={pct(m.avgFood == null ? null : Math.round(m.avgFood))} tone={foodTone}
-          hint={<>Tu objetivo: {pct(m.target)}</>}>
+        <Kpi icon={Coins} label="Te queda por pedido" value={money(m.avgProfit)} tone={(m.avgProfit ?? 0) < 0 ? "bad" : "default"} hint={`promedio en ${channelName}, ya restado todo`} />
+        <Kpi icon={Flame} label="Para revisar" value={String(m.red.length)} tone={m.red.length ? "bad" : "good"}
+          hint={`platos que pierden o dejan poco, de ${m.priced.length}`} />
+        <Kpi icon={Gauge} label="Ingredientes sobre el precio" value={pct(m.avgFood == null ? null : Math.round(m.avgFood))} tone={foodTone}
+          hint={<>de cada $100 que cobrás · objetivo {pct(m.target)}</>}>
           {m.avgFood != null && <Ring value={m.avgFood} target={m.target} />}
         </Kpi>
-        <Kpi icon={Flame} label="Platos en rojo" value={String(m.red.length)} tone={m.red.length ? "bad" : "good"}
-          hint={`de ${m.priced.length} con precio en ${channelName}`} />
-        <Kpi icon={Coins} label="Te queda por plato" value={money(m.avgProfit)} tone="default" hint={`promedio en ${channelName}`} />
         <Kpi icon={ReceiptText} label="Precios al día" value={`${m.fresh}/${data.ingredients.length}`} tone={m.missing ? "warn" : "good"}
           hint={m.missing ? `${m.missing} insumos sin precio` : "actualizados este mes"} />
       </div>
@@ -118,26 +122,26 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
         <section className="card min-w-0 lg:col-span-3">
           <Head icon={AlertTriangle} title="Para mirar hoy" action={m.alerts.length ? { label: "Ver platos", onClick: () => goTo("platos") } : undefined} />
           {m.alerts.length === 0 ? (
-            <Empty icon={CheckCircle2} text="Ningún plato está perdiendo plata ni muy por arriba de tu objetivo." />
+            <Empty icon={CheckCircle2} text="Ningún plato está perdiendo plata ni dejándote poco." />
           ) : (
             <ul className="divide-y divide-line">
-              {m.alerts.map((a) => {
+              {m.alerts.map(({ r: a, a: act }) => {
                 const losing = Number(a.profit_per_unit) < 0;
                 return (
-                  <li key={a.recipe_id + a.channel_id} className="flex items-center gap-3 py-3">
+                  <li key={a.recipe_id + a.channel_id} className="flex items-center gap-3 py-3" title={act!.long}>
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${losing ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-amber-600"}`}>
                       {losing ? <ArrowDownRight className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{a.name} <span className="font-normal text-muted">· {a.channel}</span></p>
                       <p className="text-xs text-muted">
-                        {losing ? `Perdés ${money(Math.abs(Number(a.profit_per_unit)))} por plato` : `Los ingredientes son el ${pct(Math.round(Number(a.food_cost_pct)))} del precio`}
+                        {losing ? `Perdés ${money(Math.abs(Number(a.profit_per_unit)))} por pedido` : `Te quedan ${money(Number(a.profit_per_unit))} de ${money(Number(a.channel_price))}`}
                       </p>
-                      <p className="text-xs font-semibold text-brand sm:hidden">Precio sugerido: {money(a.suggested_price)}</p>
+                      <p className="text-xs font-semibold text-brand sm:hidden">{act!.short}</p>
                     </div>
-                    <div className="hidden text-right sm:block">
-                      <p className="text-[11px] uppercase tracking-wide text-muted">Precio sugerido</p>
-                      <p className="tabular text-sm font-bold text-brand">{money(a.suggested_price)}</p>
+                    <div className="hidden max-w-56 text-right sm:block">
+                      <p className="text-[11px] uppercase tracking-wide text-muted">Qué hacer</p>
+                      <p className="text-sm font-bold text-brand">{act!.short}</p>
                     </div>
                   </li>
                 );
@@ -206,7 +210,7 @@ export default function Overview({ data, goTo }: { data: BusinessData; goTo: (t:
             </div>
           ))}
         </div>
-        <p className="mt-4 text-xs text-muted">Promedio por plato: precio del canal menos comisión menos ingredientes. No incluye sueldos, alquiler ni packaging.</p>
+        <p className="mt-4 text-xs text-muted">Promedio por plato: precio del canal menos comisión, impuestos y cobro, packaging e ingredientes. No incluye sueldos ni alquiler.</p>
       </section>
     </div>
   );
@@ -237,41 +241,5 @@ function Ranking({ rows, target }: { rows: BusinessData["margins"]; target: numb
         </li>
       ))}
     </ul>
-  );
-}
-
-function Onboarding({ hasIngredients, goTo }: { hasIngredients: boolean; goTo: (t: string) => void }) {
-  const steps = [
-    { done: true, title: "Creaste tu negocio", text: "Listo." },
-    { done: false, title: "Subí la foto de tu carta", text: "La IA arma cada plato con una receta estimada.", cta: "Subir carta", go: "subir" },
-    { done: hasIngredients, title: "Subí un ticket de tu proveedor", text: "Así los costos usan tus precios reales.", cta: "Subir ticket", go: "subir" },
-  ];
-  return (
-    <div className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
-      <div className="card p-6">
-        <h2 className="text-xl font-extrabold">Arranquemos en 3 pasos</h2>
-        <p className="mt-1 text-sm text-muted">En 10 minutos vas a ver cuánto te deja cada plato.</p>
-        <ol className="mt-6 space-y-3">
-          {steps.map((s, i) => (
-            <li key={i} className={`flex items-center gap-4 rounded-xl border p-4 ${s.done ? "border-line bg-stone-50" : "border-line"}`}>
-              {s.done ? <CheckCircle2 className="h-6 w-6 shrink-0 text-brand" /> : <Circle className="h-6 w-6 shrink-0 text-stone-300" />}
-              <div className="flex-1">
-                <p className={`font-semibold ${s.done ? "text-muted line-through" : ""}`}>{s.title}</p>
-                <p className="text-sm text-muted">{s.text}</p>
-              </div>
-              {!s.done && s.cta && <button className="btn" onClick={() => goTo(s.go!)}><Camera className="h-4 w-4" />{s.cta}</button>}
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div className="card flex flex-col justify-center bg-forest p-6 text-white">
-        <Gauge className="h-8 w-8 text-mint" />
-        <h3 className="mt-3 text-lg font-bold">¿Qué es el food cost?</h3>
-        <p className="mt-1 text-sm text-white/70">
-          Es cuánto de lo que cobrás se va en ingredientes. Si una hamburguesa sale $10.000 y los ingredientes cuestan $3.000, tu food cost es 30%.
-          La mayoría de los locales apunta a estar entre 28% y 35%.
-        </p>
-      </div>
-    </div>
   );
 }

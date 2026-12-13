@@ -7,7 +7,8 @@ import {
 } from "lucide-react";
 import { supabase, type Business } from "@/lib/supabase";
 import { useBusinessData } from "@/lib/useBusinessData";
-import { errMsg } from "@/lib/format";
+import { errMsg, money } from "@/lib/format";
+import { BRAND } from "@/lib/brand";
 import { Logo } from "@/components/ui/Logo";
 import Overview from "@/components/Overview";
 import Dishes from "@/components/Dishes";
@@ -50,7 +51,7 @@ export default function AppPage() {
   }, [router]);
 
   if (loading) return <Splash />;
-  if (!business) return <CreateBusiness onCreated={(b) => { setBusiness(b); setTab("subir"); }} />;
+  if (!business) return <CreateBusiness onCreated={(b) => { setBusiness(b); setTab("resumen"); }} />;
 
   const msLeft = new Date(business.trial_ends_at).getTime() - now;
   const hoursLeft = Math.max(0, Math.ceil(msLeft / 36e5));
@@ -113,14 +114,19 @@ export default function AppPage() {
         {trialOver && tab !== "opinion" && (
           <div className="mb-5 flex flex-col gap-3 rounded-2xl bg-forest p-4 text-white sm:flex-row sm:items-center">
             <MessageSquareHeart className="hidden h-6 w-6 shrink-0 text-mint sm:block" />
-            <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">Tu prueba de 3 días terminó.</span> Podés seguir mirando tus números. ¿Nos contás qué te pareció? Son 4 preguntas.</p>
-            <button className="btn-mint" onClick={() => go("opinion")}>Dar mi opinión</button>
+            <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">Tu prueba terminó. ¿Seguimos?</span> Te mantenemos los números al día cada semana por {money(BRAND.pricePerLocation)} por local al mes.</p>
+            <div className="flex flex-wrap gap-2">
+              {BRAND.whatsapp
+                ? <a className="btn-mint" target="_blank" rel="noreferrer" href={`https://wa.me/${BRAND.whatsapp}?text=${encodeURIComponent(`Hola! Quiero seguir con ${BRAND.name} para ${business.name} (${business.locations_count} local${business.locations_count === 1 ? "" : "es"}).`)}`}>Quiero seguir</a>
+                : <button className="btn-mint" onClick={() => go("opinion")}>Quiero seguir</button>}
+              <button className="rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:text-white" onClick={() => go("opinion")}>Contanos qué te pareció</button>
+            </div>
           </div>
         )}
         {error && <p className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
         {!data ? <Skeleton /> : (
           <>
-            {tab === "resumen" && <Overview data={data} goTo={go} />}
+            {tab === "resumen" && <Overview businessId={business.id} data={data} goTo={go} reload={reload} />}
             {tab === "platos" && <Dishes data={data} goTo={go} />}
             {tab === "subir" && <Uploads businessId={business.id} data={data} reload={reload} goTo={go} />}
             {tab === "insumos" && <Ingredients businessId={business.id} data={data} reload={reload} />}
@@ -207,7 +213,7 @@ function CreateBusiness({ onCreated }: { onCreated: (b: Business) => void }) {
         <div className="mt-10 rounded-3xl bg-white p-7 shadow-2xl shadow-black/30">
           <span className="chip bg-mint/20 text-forest">Paso 1 de 2</span>
           <h1 className="mt-3 text-2xl font-extrabold">Contanos de tu negocio</h1>
-          <p className="mt-1 text-sm text-muted">Son 4 datos y arrancás. Después subís la foto de tu carta.</p>
+          <p className="mt-1 text-sm text-muted">Son 4 datos y arrancás. Después calculamos cuánto te queda por tu plato más vendido.</p>
           <form onSubmit={submit} className="mt-6 space-y-4">
             <div><label className="label">Nombre del negocio</label><input className="input" required placeholder="Ej: La Esquina Burgers" value={name} onChange={(e) => setName(e.target.value)} /></div>
             <div className="grid grid-cols-[1fr_120px] gap-3">

@@ -1,11 +1,47 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bike, Camera, Check, FileText, Lock, ReceiptText, Sparkles, TrendingUp, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Lock, TrendingUp } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { errMsg } from "@/lib/format";
 import { BRAND } from "@/lib/brand";
 import { Logo } from "@/components/ui/Logo";
+
+const ars = (n: number) => (n < 0 ? "-$" : "$") + Math.round(Math.abs(n)).toLocaleString("es-AR");
+
+const QUOTES = [
+  { q: "Terminás trabajando al costo.", who: "Dueño de una pizzería, sobre las promos de las apps", src: "La Capital" },
+  { q: "De cada 10 millones de pesos de facturación, ellos se llevaban entre 4,5 y cinco millones.", who: "Cámara de hamburgueserías, sobre PedidosYa", src: "Letra P" },
+  { q: "La rentabilidad histórica del 20% o 25% quedó en el tiempo.", who: "Asociación gastronómica de Rosario", src: "La Capital" },
+];
+
+const TICKET_ROWS = [
+  { n: "Doble cheddar", b: 2410, a: 1240 },
+  { n: "Triple bacon", b: 1980, a: 310 },
+  { n: "Combo 2 simples", b: 1150, a: -420 },
+  { n: "Papas con cheddar", b: 1720, a: 1560 },
+];
+
+const CHANNELS = [
+  { n: "Salón", v: 14900 * 0.95 - 5200 },
+  { n: "Take away", v: 14900 * 0.95 - 650 - 5200 },
+  { n: "Tu WhatsApp", v: 14900 * 0.93 - 650 - 5200 },
+  { n: "PedidosYa", v: 14900 * 0.65 - 650 - 5200 },
+];
+
+const ACTIONS = [
+  { t: "Subí $1.200 solo en la app", d: "En el salón dejás el precio como está. Lo ajustás solo donde la comisión te come el margen." },
+  { t: "Sacá este combo de la promo", d: "Si la promo te deja trabajando al costo, te lo marcamos para que decidas con el número adelante." },
+  { t: "Achicá la porción o cambiá el insumo", d: "Probás 20 g menos de carne u otro queso y ves al instante cuánto recuperás por pedido." },
+];
+
+const FAQS = [
+  { q: "¿No me alcanza con una planilla?", a: `Si la actualizás cada vez que cambia un precio, sí. ${BRAND.name} lo hace con la foto del ticket o de la lista de precios y te avisa qué platos se pusieron en rojo.` },
+  { q: "¿Y si mis porciones son otras?", a: "Te mostramos los gramos de cada plato desde el principio y los cambiás con un toque. Todo se recalcula al instante." },
+  { q: "Ya uso Fudo, Maxirest o Datalive. ¿Tengo que cambiar de sistema?", a: `No. ${BRAND.name} no es un sistema de caja: se usa al lado del que ya tenés y te dice cuánto te deja cada plato en cada canal.` },
+  { q: "Tengo varios locales, ¿sirve?", a: "Sí. Está pensado para cadenas de 2 a 10 locales que venden en el salón, por WhatsApp y en las apps." },
+  { q: "¿Qué hacen con mis datos?", a: "Nada. Tus recetas y tus costos son tuyos y no los compartimos con nadie." },
+];
 
 export default function Home() {
   const router = useRouter();
@@ -17,58 +53,171 @@ export default function Home() {
     <div className="min-h-screen">
       {/* Hero */}
       <section className="relative overflow-hidden bg-forest text-white">
-        <div className="pointer-events-none absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full bg-mint/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-52 -left-20 h-[420px] w-[420px] rounded-full bg-emerald-400/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full bg-mint/15 blur-3xl" />
         <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-6 md:pb-24">
-          <header className="flex items-center justify-between">
+          <header className="flex flex-wrap items-center justify-between gap-3">
             <Logo dark />
-            <a href="#login" className="text-sm font-semibold text-white/80 hover:text-white">Ya tengo cuenta</a>
+            <nav className="flex items-center gap-4 text-sm font-semibold md:gap-6">
+              <a href="#como" className="hidden text-white/80 hover:text-white sm:inline">Cómo funciona</a>
+              <a href="#login" className="text-white/80 hover:text-white">Ya tengo cuenta</a>
+              <a href="#probar" className="btn-mint">Probalo con mis platos</a>
+            </nav>
           </header>
-          <div className="mt-12 grid items-center gap-12 md:mt-16 md:grid-cols-[1.1fr_.9fr]">
+          <div className="mt-12 grid items-start gap-10 md:mt-16 md:grid-cols-[1fr_1fr] md:gap-12">
             <div>
-              <span className="chip bg-white/10 text-mint ring-1 ring-white/15"><Sparkles className="h-3.5 w-3.5" /> Beta gratis por 3 días</span>
-              <h1 className="mt-5 text-4xl font-extrabold leading-[1.05] md:text-6xl">
-                Sabé cuánto te deja <span className="text-mint">cada plato</span>, aunque los precios suban todas las semanas.
+              <span className="chip bg-white/10 text-mint ring-1 ring-white/15">Para locales y cadenas que venden por delivery</span>
+              <h1 className="mt-5 text-4xl font-extrabold leading-[1.05] md:text-[56px]">
+                ¿Cuánto te queda de verdad por cada pedido de <span className="text-mint">PedidosYa</span>?
               </h1>
               <p className="mt-5 max-w-xl text-lg text-white/75">
-                Sacale una foto a tu carta y a los tickets de tus proveedores. {BRAND.name} calcula el costo real de cada plato
-                y lo que te queda en el salón, en take away, en PedidosYa y en Rappi.
+                Cargá un plato y su precio. En 30 segundos ves cuánto te deja después de la comisión, la promo, el packaging y los impuestos.
+                Y qué hacer si te está haciendo perder plata.
               </p>
-              <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
-                {["Sin planillas", "Sin tarjeta", "Listo en 10 minutos"].map((t) => (
+              <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/85">
+                {["Probá la cuenta sin registrarte", "En pesos, no en porcentajes", "3 días gratis, sin tarjeta"].map((t) => (
                   <span key={t} className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-mint" />{t}</span>
                 ))}
               </div>
             </div>
-            <AuthCard />
+            <Calculator />
           </div>
         </div>
       </section>
 
-      {/* Product preview */}
-      <section className="mx-auto -mt-2 max-w-6xl px-5 py-16">
-        <div className="grid gap-10 md:grid-cols-2 md:items-center">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-wider text-brand">Lo que vas a ver</p>
-            <h2 className="mt-2 text-3xl font-extrabold md:text-4xl">Tu carta, plato por plato, con números claros.</h2>
-            <p className="mt-4 text-muted">
-              Las mismas métricas que usan las cadenas grandes de afuera (food cost, margen por canal, alertas de suba),
-              en una pantalla simple pensada para el dueño del local.
-            </p>
-          </div>
-          <MockDashboard />
+      {/* Frases */}
+      <section className="mx-auto max-w-6xl px-5 pt-14">
+        <p className="text-sm font-bold uppercase tracking-wider text-brand">Lo que dicen los dueños</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          {QUOTES.map((x) => (
+            <figure key={x.q} className="card p-6">
+              <blockquote className="font-display text-lg font-bold leading-snug">&ldquo;{x.q}&rdquo;</blockquote>
+              <figcaption className="mt-3 text-sm text-muted">{x.who}. {x.src}</figcaption>
+            </figure>
+          ))}
         </div>
       </section>
 
-      {/* Features */}
-      <section className="mx-auto max-w-6xl px-5 pb-16">
-        <div className="grid gap-4 md:grid-cols-3">
-          <Feature icon={<Camera />} title="Cargás todo con fotos" text="La IA lee tu carta y arma cada plato con una receta estimada. Vos solo corregís." />
-          <Feature icon={<ReceiptText />} title="Precios al día con el ticket" text="Subís la factura del proveedor y se actualiza el costo de todos los platos que usan ese insumo." />
-          <Feature icon={<Bike />} title="Margen por canal" text="Ves cuánto te queda después de la comisión de cada app, y a cuánto conviene vender ahí." />
-          <Feature icon={<TriangleAlert />} title="Alertas de platos en rojo" text="Te marcamos los platos que pasaron tu costo objetivo o que directamente te hacen perder plata." />
-          <Feature icon={<TrendingUp />} title="Precio sugerido" text="Para cada plato y cada canal, el precio que mantiene tu margen con la inflación de este mes." />
-          <Feature icon={<FileText />} title="Recetas y preparaciones" text="Salsas, masas y bases como sub-recetas: cambiás un precio y se recalcula todo." />
+      {/* Ticket */}
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-[.9fr_1.1fr]">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wider text-brand">Cuando sube un proveedor</p>
+          <h2 className="mt-2 text-3xl font-extrabold md:text-4xl">Sacale una foto al ticket. Te decimos qué platos pasaron a rojo.</h2>
+          <p className="mt-4 text-muted">La carne subió más que la inflación este año. No hace falta revisar la carta entera: subís el ticket, la factura o la captura de la lista de precios del WhatsApp, y ves dónde se te fue el margen, en cada canal.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[.8fr_1.2fr]">
+          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-5 font-mono text-[13px] leading-7 text-stone-700">
+            <p className="text-center font-bold">FRIGORÍFICO DEL SUR</p>
+            {[["Picada 10 kg", "$118.000"], ["Cheddar 3 kg", "$39.600"], ["Panceta 2 kg", "$27.800"]].map(([a, b]) => (
+              <p key={a} className="flex justify-between gap-2"><span>{a}</span><span>{b}</span></p>
+            ))}
+            <p className="mt-2 flex justify-between border-t border-dashed border-stone-300 pt-2 font-bold"><span>TOTAL</span><span>$185.400</span></p>
+            <p className="mt-2 text-center font-sans text-xs text-muted">Ejemplo ilustrativo</p>
+          </div>
+          <div className="card">
+            <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900">
+              <TrendingUp className="h-4 w-4 shrink-0" />La carne subió 18%. 3 platos en rojo en PedidosYa.
+            </div>
+            <ul className="mt-1 divide-y divide-line">
+              {TICKET_ROWS.map((r) => (
+                <li key={r.n} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                  <span className="font-medium">{r.n}</span>
+                  <span className="tabular flex items-center gap-3">
+                    <span className="text-stone-400 line-through">{ars(r.b)}</span>
+                    <span className={`font-extrabold ${r.a < 0 ? "text-rose-700" : r.a < 1000 ? "text-amber-700" : "text-brand"}`}>{ars(r.a)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted">Lo que te queda por pedido en PedidosYa, antes y después del ticket.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Canales */}
+      <section className="border-y border-line bg-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2">
+          <div className="rounded-2xl bg-canvas p-6 md:order-1">
+            <p className="mb-4 text-sm font-bold">Hamburguesa doble con papas: te queda por pedido</p>
+            {CHANNELS.map((c) => (
+              <div key={c.n} className="mb-3 grid grid-cols-[100px_1fr_70px] items-center gap-3 text-sm">
+                <span className="font-semibold">{c.n}</span>
+                <div className="h-6 rounded-lg bg-line"><div className={`h-6 rounded-lg ${c.v < 3500 ? "bg-amber-400" : "bg-brand"}`} style={{ width: `${(c.v / CHANNELS[0].v) * 100}%` }} /></div>
+                <span className="tabular text-right font-extrabold">{ars(c.v)}</span>
+              </div>
+            ))}
+            <p className="mt-2 text-xs text-muted">Ejemplo ilustrativo: precio $14.900, ingredientes $5.200.</p>
+          </div>
+          <div className="md:order-2">
+            <p className="text-sm font-bold uppercase tracking-wider text-brand">El mismo plato, cuatro números</p>
+            <h2 className="mt-2 text-3xl font-extrabold md:text-4xl">Vendés la misma hamburguesa. No te deja lo mismo en todos lados.</h2>
+            <p className="mt-4 text-muted">Ves lo que te queda por canal, en pesos, para cada plato de tu carta. Así sabés qué empujar por tu WhatsApp y qué conviene cortar en las apps.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Qué hacer */}
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <p className="text-sm font-bold uppercase tracking-wider text-brand">No solo el problema</p>
+        <h2 className="mt-2 max-w-2xl text-3xl font-extrabold md:text-4xl">Te decimos qué hacer con cada plato que te deja poco.</h2>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {ACTIONS.map((a, i) => (
+            <div key={a.t} className="card p-6">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-forest font-display font-extrabold text-mint">{i + 1}</span>
+              <h3 className="mt-4 text-lg font-bold">{a.t}</h3>
+              <p className="mt-1.5 text-sm text-muted">{a.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Cómo funciona */}
+      <section id="como" className="mx-auto max-w-6xl px-5 pb-16">
+        <div className="rounded-3xl bg-forest p-8 text-white md:p-10">
+          <h2 className="text-3xl font-extrabold">Cómo funciona</h2>
+          <div className="mt-6 grid gap-6 md:grid-cols-3">
+            {[
+              ["Paso 1 · 2 minutos", "Elegís tu plato más vendido y ponés su precio.", "Te cargamos una receta típica con los gramos. Ponés el precio de 3 o 4 insumos y ya ves cuánto te queda."],
+              ["Paso 2 · 5 minutos", "Subís la foto de tu carta.", "Armamos cada plato con sus gramos. Vos los corregís con un toque."],
+              ["Paso 3 · cada semana", "Mandás la foto del ticket cuando cambia un precio.", "Te avisamos qué platos pasaron a rojo y en qué canal."],
+            ].map(([k, t, d]) => (
+              <div key={k}>
+                <p className="text-sm font-bold text-mint">{k}</p>
+                <p className="mt-1.5 text-lg font-bold">{t}</p>
+                <p className="mt-1 text-sm text-white/70">{d}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="mx-auto max-w-3xl px-5 pb-16">
+        <h2 className="text-3xl font-extrabold">Preguntas que nos hacen</h2>
+        <div className="mt-5 space-y-3">
+          {FAQS.map((f) => (
+            <details key={f.q} className="card group p-0">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-bold">
+                {f.q}<ChevronDown className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
+              </summary>
+              <p className="px-5 pb-4 text-sm text-muted">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* CTA + registro */}
+      <section id="probar" className="mx-auto max-w-6xl scroll-mt-6 px-5 pb-16">
+        <div className="grid items-center gap-8 rounded-3xl bg-mint p-6 md:grid-cols-[1.1fr_.9fr] md:p-10">
+          <div className="text-forest">
+            <h2 className="text-3xl font-extrabold md:text-4xl">Probalo con tus platos. 3 días gratis, sin tarjeta.</h2>
+            <p className="mt-3 text-forest/80">En 2 minutos ves cuánto te queda por tu plato más vendido. Después, {ars(BRAND.pricePerLocation)} por local al mes si te sirve. Si no, no pagás nada.</p>
+            <ul className="mt-5 space-y-2 text-sm font-semibold">
+              {["Receta típica de tu rubro con los gramos ya cargados", "Comisión, impuestos y packaging ya restados", "Foto del ticket o de la lista de precios para actualizar"].map((t) => (
+                <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4" />{t}</li>
+              ))}
+            </ul>
+          </div>
+          <AuthCard />
         </div>
       </section>
 
@@ -78,6 +227,68 @@ export default function Home() {
           <span className="inline-flex items-center gap-1.5"><Lock className="h-4 w-4" /> Tus recetas son tuyas. No las compartimos con nadie.</span>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function Calculator() {
+  const [v, setV] = useState({ price: "14900", cost: "5200", fee: "30", promo: "20", pack: "650", tax: "5" });
+  const n = (k: keyof typeof v) => Math.max(0, Number(v[k]) || 0);
+  const r = (() => {
+    const price = n("price");
+    const calc = (promo: number) => {
+      const sold = price * (1 - promo / 100);
+      const com = (sold * n("fee")) / 100, tx = (sold * n("tax")) / 100;
+      return { sold, com, tx, left: sold - com - tx - n("pack") - n("cost") };
+    };
+    const now = calc(n("promo")), noPromo = calc(0);
+    const total = price || 1;
+    const parts = [
+      { l: "Ingredientes", v: n("cost"), c: "bg-stone-400" },
+      { l: "Comisión", v: now.com, c: "bg-amber-400" },
+      { l: "Promo", v: price - now.sold, c: "bg-rose-500" },
+      { l: "Impuestos", v: now.tx, c: "bg-indigo-400" },
+      { l: "Packaging", v: n("pack"), c: "bg-yellow-700/50" },
+      { l: "Te queda", v: Math.max(0, now.left), c: "bg-brand" },
+    ].map((p) => ({ ...p, w: Math.max(0, Math.min(100, (p.v / total) * 100)) }));
+    return { now, noPromo, parts, price };
+  })();
+  const loss = r.now.left < 0, thin = !loss && r.now.left < r.price * 0.15;
+  const field = (k: keyof typeof v, label: string) => (
+    <label className="block">
+      <span className="label">{label}</span>
+      <input className="input tabular text-base font-semibold" type="number" min={0} inputMode="numeric" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+    </label>
+  );
+  return (
+    <div className="rounded-3xl bg-white p-5 text-ink shadow-2xl shadow-black/30 md:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-extrabold">Calculadora de un pedido</h2>
+        <span className="text-xs text-muted">Cambiá los números por los tuyos</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {field("price", "Precio en la app $")}
+        {field("cost", "Ingredientes $")}
+        {field("fee", "Comisión de la app %")}
+        {field("promo", "Descuento de la promo %")}
+        {field("pack", "Packaging y bolsa $")}
+        {field("tax", "Impuestos y cobro %")}
+      </div>
+      <div className={`mt-4 rounded-2xl p-4 ${loss ? "bg-rose-50" : thin ? "bg-amber-50" : "bg-emerald-50"}`}>
+        <p className="text-sm font-semibold text-stone-700">{loss ? "Con esta promo perdés por pedido" : "Te quedan por pedido"}</p>
+        <p className={`tabular font-display text-4xl font-extrabold ${loss ? "text-rose-700" : thin ? "text-amber-800" : "text-forest"}`}>{ars(r.now.left)}</p>
+        <div className="mt-3 flex h-3.5 overflow-hidden rounded-full bg-line">
+          {r.parts.map((p) => <div key={p.l} className={p.c} style={{ width: `${p.w}%` }} />)}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-700">
+          {r.parts.map((p) => <span key={p.l} className="tabular inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${p.c}`} />{p.l} {ars(p.v)}</span>)}
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-line p-3"><p className="text-xs font-semibold text-muted">Sin la promo te quedarían</p><p className="tabular text-lg font-extrabold">{ars(r.noPromo.left)}</p></div>
+        <div className="rounded-xl border border-line p-3"><p className="text-xs font-semibold text-muted">En un mes (600 pedidos)</p><p className={`tabular text-lg font-extrabold ${loss ? "text-rose-700" : ""}`}>{ars(r.now.left * 600)}</p></div>
+      </div>
+      <a href="#probar" className="btn mt-4 w-full py-3">Hacé esta cuenta con toda tu carta <ArrowRight className="h-4 w-4" /></a>
     </div>
   );
 }
@@ -117,9 +328,9 @@ function AuthCard() {
   }
 
   return (
-    <div id="entrar" className="rounded-3xl bg-white p-6 text-ink shadow-2xl shadow-black/30 md:p-7">
+    <div id="entrar" className="scroll-mt-6 rounded-3xl bg-white p-6 text-ink shadow-xl shadow-forest/20 md:p-7">
       <h2 className="text-xl font-extrabold">{mode === "signup" ? "Empezá tu prueba gratis" : "Entrá a tu cuenta"}</h2>
-      <p className="mt-1 text-sm text-muted">{mode === "signup" ? "3 días completos, sin tarjeta." : "Seguí donde lo dejaste."}</p>
+      <p className="mt-1 text-sm text-muted">{mode === "signup" ? "3 días completos, sin tarjeta. Tu primer número en 2 minutos." : "Seguí donde lo dejaste."}</p>
       <form onSubmit={submit} className="mt-5 space-y-4">
         <div><label className="label">Mail</label>
           <input className="input" type="email" required autoComplete="email" placeholder="vos@tulocal.com" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
@@ -137,54 +348,6 @@ function AuthCard() {
           {mode === "signup" ? "Entrá" : "Probá gratis"}
         </button>
       </p>
-    </div>
-  );
-}
-
-function Feature({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
-  return (
-    <div className="card transition hover:-translate-y-0.5 hover:shadow-md">
-      <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-forest text-mint [&>svg]:h-5 [&>svg]:w-5">{icon}</div>
-      <h3 className="font-bold">{title}</h3>
-      <p className="mt-1.5 text-sm text-muted">{text}</p>
-    </div>
-  );
-}
-
-function MockDashboard() {
-  const rows = [
-    { n: "Hamburguesa doble", c: 28, p: "$4.180" },
-    { n: "Milanesa napolitana", c: 34, p: "$3.020" },
-    { n: "Papas con cheddar", c: 22, p: "$2.610" },
-    { n: "Lomito completo", c: 41, p: "$1.950" },
-  ];
-  return (
-    <div className="card rotate-[0.5deg] p-0 shadow-xl shadow-forest/10">
-      <div className="grid grid-cols-3 gap-px overflow-hidden rounded-t-2xl bg-line">
-        {[["Food cost", "31%", "objetivo 30%"], ["Platos en rojo", "2", "de 18"], ["Te queda (prom.)", "$2.940", "por plato"]].map(([l, v, h]) => (
-          <div key={l} className="bg-white p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{l}</p>
-            <p className="tabular mt-1 font-display text-2xl font-extrabold">{v}</p>
-            <p className="text-xs text-muted">{h}</p>
-          </div>
-        ))}
-      </div>
-      <div className="space-y-3 p-5">
-        {rows.map((r) => (
-          <div key={r.n} className="flex items-center gap-3 text-sm">
-            <span className="w-40 truncate font-medium">{r.n}</span>
-            <div className="relative h-2 flex-1 rounded-full bg-stone-100">
-              <div className={`h-2 rounded-full ${r.c > 30 ? (r.c > 38 ? "bg-rose-500" : "bg-amber-400") : "bg-brand"}`} style={{ width: `${r.c * 2}%` }} />
-              <div className="absolute -top-1 h-4 w-0.5 bg-ink/40" style={{ left: "60%" }} />
-            </div>
-            <span className="tabular w-10 text-right font-semibold">{r.c}%</span>
-            <span className="tabular w-16 text-right text-muted">{r.p}</span>
-          </div>
-        ))}
-        <div className="mt-2 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-          <TriangleAlert className="h-4 w-4" /> El tomate subió 18%. Afecta a 6 platos.
-        </div>
-      </div>
     </div>
   );
 }

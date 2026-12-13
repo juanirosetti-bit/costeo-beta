@@ -83,8 +83,8 @@ export default function Uploads({ businessId, data, reload, goTo }: {
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-forest text-mint">{kind === "menu" ? <BookOpenText className="h-7 w-7" /> : <ReceiptText className="h-7 w-7" />}</span>
         <p className="max-w-lg text-sm text-stone-700">
           {kind === "menu"
-            ? "Sacale una foto a tu carta (o subí el PDF). La IA arma cada plato con una receta estimada que después podés corregir."
-            : "Sacale una foto al ticket, factura o remito de tu proveedor. Se actualizan los precios de tus insumos y el costo de todos tus platos."}
+            ? "Sacale una foto a tu carta (o subí el PDF). Armamos cada plato con sus gramos estimados y vos los corregís con un toque."
+            : "Sacale una foto al ticket, factura o remito de tu proveedor, o una captura de la lista de precios que te manda por WhatsApp. Se actualizan los precios de tus insumos y lo que te queda en todos tus platos."}
         </p>
         <label className={`btn cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}>
           <Camera className="h-4 w-4" />Sacar o elegir foto

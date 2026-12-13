@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase, type Channel, type DishMargin, type Ingredient, type PriceChange, type Recipe, type RecipeItem } from "./supabase";
+import { enrichMargins, type Margin } from "./margins";
 
 export type BusinessData = {
-  channels: Channel[]; ingredients: Ingredient[]; recipes: Recipe[]; items: RecipeItem[]; margins: DishMargin[]; history: PriceChange[];
+  channels: Channel[]; ingredients: Ingredient[]; recipes: Recipe[]; items: RecipeItem[]; margins: Margin[]; history: PriceChange[];
 };
 
 export function useBusinessData(businessId: string | null) {
@@ -37,9 +38,10 @@ export function useBusinessData(businessId: string | null) {
       for (const k of Object.keys(o)) if (typeof o[k] === "string" && /^-?\d+(\.\d+)?$/.test(o[k] as string) && !k.endsWith("id") && k !== "name") o[k] = Number(o[k]);
       return o as unknown as T;
     });
+    const channels = num<Channel>(c.data ?? []);
     setData({
-      channels: num(c.data ?? []), ingredients: num(i.data ?? []), recipes: num(r.data ?? []),
-      items: num(it.data ?? []), margins: num(m.data ?? []), history: num(h.data ?? []),
+      channels, ingredients: num(i.data ?? []), recipes: num(r.data ?? []),
+      items: num(it.data ?? []), margins: enrichMargins(num<DishMargin>(m.data ?? []), channels), history: num(h.data ?? []),
     });
   }, [businessId]);
 
