@@ -99,13 +99,15 @@ export default function Home() {
       </section>
 
       {/* Rubros en bucle */}
-      <section aria-label="Para qué locales sirve" className="border-b border-line bg-white py-5">
-        <p className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-muted">Hecho para locales de comida que venden por delivery</p>
+      <section aria-label="Para qué locales sirve" className="border-b border-line bg-white py-7">
+        <p className="mb-5 text-center text-xs font-bold uppercase tracking-[0.18em] text-muted">Pensado para</p>
         <div className="marquee overflow-hidden">
-          <div className="marquee-track flex w-max">
+          <div className="marquee-track flex w-max items-center">
             {[...RUBROS, ...RUBROS].map(([name, Icon], i) => (
-              <span key={i} aria-hidden={i >= RUBROS.length} className="mr-3 inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-canvas px-4 py-2 text-sm font-semibold">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-forest text-mint"><Icon className="h-4 w-4" /></span>{name}
+              <span key={i} aria-hidden={i >= RUBROS.length}
+                className="mr-14 inline-flex shrink-0 items-center gap-2.5 text-forest/55 transition hover:text-forest">
+                <Icon className="h-7 w-7" strokeWidth={1.75} />
+                <span className="font-display text-xl font-extrabold tracking-tight">{name}</span>
               </span>
             ))}
           </div>
