@@ -8,7 +8,7 @@ import {
 import { supabase, type Business } from "@/lib/supabase";
 import { useBusinessData } from "@/lib/useBusinessData";
 import { errMsg, money } from "@/lib/format";
-import { continueTarget } from "@/lib/pay";
+import { continueTarget, transferInfo } from "@/lib/pay";
 import { BRAND } from "@/lib/brand";
 import { Logo } from "@/components/ui/Logo";
 import Overview from "@/components/Overview";
@@ -60,6 +60,7 @@ export default function AppPage() {
   const daysLeft = Math.min(3, Math.ceil((msLeft - 5 * 60e3) / 864e5));
   const trialShort = trialOver ? "Terminó" : hoursLeft >= 24 ? `${daysLeft} día${daysLeft === 1 ? "" : "s"}` : `${hoursLeft} h`;
   const pay = continueTarget(business);
+  const transfer = transferInfo(business);
   const trialText = trialOver ? "Prueba terminada" : `${trialShort} de prueba`;
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   const go = (t: string) => { setTab(t); window.scrollTo({ top: 0 }); };
@@ -118,7 +119,10 @@ export default function AppPage() {
             <MessageSquareHeart className={`hidden h-6 w-6 shrink-0 sm:block ${trialOver ? "text-mint" : "text-brand"}`} />
             <p className="min-w-0 flex-1 text-sm">
               <span className="font-semibold">{trialOver ? "Tu prueba terminó. ¿Seguimos?" : `Te quedan ${hoursLeft} h de prueba.`}</span>{" "}
-              {money(BRAND.pricePerLocation)} por local al mes. Sin contrato: lo cancelás cuando quieras.{!trialOver && " Tus platos y precios quedan guardados."}
+              {money(BRAND.pricePerLocation)} por local al mes. Por transferencia, sin contrato.{!trialOver && " Tus platos y precios quedan guardados."}
+              {transfer && <span className="mt-1 block">
+                Transferí <b>{money(transfer.amount)}</b> al alias <b className="select-all">{transfer.alias}</b>{transfer.holder && <> (a nombre de {transfer.holder})</>}, con <b>{transfer.ref}</b> en el concepto, y mandanos el comprobante.
+              </span>}
             </p>
             <div className="flex flex-wrap gap-2">
               {pay

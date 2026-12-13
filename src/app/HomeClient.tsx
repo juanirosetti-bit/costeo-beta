@@ -60,7 +60,7 @@ const FAQS = [
   { q: "¿Y si mis porciones son otras?", a: "Te mostramos los gramos de cada plato desde el principio y los cambiás con un toque. Todo se recalcula al instante." },
   { q: "Ya uso Fudo, Maxirest o Datalive. ¿Tengo que cambiar de sistema?", a: `No. ${BRAND.name} no es un sistema de caja: se usa al lado del que ya tenés y te dice cuánto te deja cada plato en cada canal.` },
   { q: "Tengo varios locales, ¿sirve?", a: "Sí. Está pensado para cadenas de 2 a 10 locales que venden en el salón, por WhatsApp y en las apps." },
-  { q: "¿Cómo pago si me sirve?", a: `Con Mercado Pago, ${"$"}${BRAND.pricePerLocation.toLocaleString("es-AR")} por local al mes. Es una suscripción sin contrato: la cancelás cuando quieras desde tu cuenta de Mercado Pago. Durante la prueba no te pedimos tarjeta.` },
+  { q: "¿Cómo pago si me sirve?", a: `Por transferencia, ${"$"}${BRAND.pricePerLocation.toLocaleString("es-AR")} por local al mes. Te pasamos el alias por WhatsApp. No hay contrato: si un mes no te sirve, no transferís y listo. Durante la prueba no te pedimos tarjeta.` },
   { q: "¿Qué hacen con mis datos?", a: "Nada. Tus recetas y tus costos son tuyos y no los compartimos con nadie." },
 ];
 
@@ -270,7 +270,7 @@ export default function HomeClient({ strip }: { strip: StripData }) {
             <h2 className="text-3xl font-extrabold md:text-4xl">Probalo con tus platos. 3 días gratis, sin tarjeta.</h2>
             <p className="mt-3 text-forest/80">En 2 minutos ves cuánto te queda por tu plato más vendido. Después, {ars(BRAND.pricePerLocation)} por local al mes si te sirve. Si no, no pagás nada.</p>
             <ul className="mt-5 space-y-2 text-sm font-semibold">
-              {["Receta típica de tu rubro con los gramos ya cargados", "Comisión, impuestos y packaging ya restados", "Si te sirve, pagás con Mercado Pago. Sin contrato, cancelás cuando quieras"].map((t) => (
+              {["Receta típica de tu rubro con los gramos ya cargados", "Comisión, impuestos y packaging ya restados", "Si te sirve, pagás por transferencia cada mes. Sin contrato"].map((t) => (
                 <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4" />{t}</li>
               ))}
             </ul>
