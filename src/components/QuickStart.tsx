@@ -87,7 +87,7 @@ export default function QuickStart({ businessId, data, reload, goTo }: {
       // Si en la app cobra distinto que en el salón, lo guardamos como recargo del canal
       const appPrice = Number(app);
       if (appChannel && appPrice > 0 && Number(salon) > 0 && Math.abs(appPrice / Number(salon) - 1) > 0.005 && !appChannel.price_markup_pct) {
-        await sb.from("channels").update({ price_markup_pct: Math.round((appPrice / Number(salon) - 1) * 1000) / 10 }).eq("id", appChannel.id);
+        await sb.from("channels").update({ price_markup_pct: Math.round((appPrice / Number(salon) - 1) * 10000) / 100 }).eq("id", appChannel.id);
       }
       await reload();
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }

@@ -96,7 +96,7 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
                 <td className="px-3"><div className="flex items-center gap-2"><CostBar value={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} />
                   <span className="tabular w-10 text-right text-xs font-semibold">{pct(r.food_cost_pct == null ? null : Math.round(Number(r.food_cost_pct)))}</span></div></td>
                 <td className="max-w-56 px-3"><Todo r={r} data={data} /></td>
-                <td className="px-5"><StatusPill missing={r.missing} noPrice={r.channel_price == null} food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} /></td>
+                <td className="px-5"><Status r={r} data={data} /></td>
               </tr>
             ))}
           </tbody>
@@ -109,7 +109,7 @@ export default function Dishes({ data, goTo }: { data: BusinessData; goTo: (tab:
           <div key={r.recipe_id} className="card p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0"><p className="truncate font-semibold">{r.name}</p><p className="text-xs text-muted">{r.category || "Sin categoría"}</p></div>
-              <StatusPill missing={r.missing} noPrice={r.channel_price == null} food={r.food_cost_pct == null ? null : Number(r.food_cost_pct)} target={r.target_food_cost_pct} profit={r.profit_per_unit} />
+              <Status r={r} data={data} />
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
               <Cell label="Te cuesta" value={money(r.unit_cost)} />
@@ -138,6 +138,13 @@ function Todo({ r, data, long }: { r: BusinessData["margins"][number] & { missin
   const a = actionFor(r, data.margins, data.items, data.ingredients);
   if (!a) return <span className="text-xs text-muted">{r.channel_price == null ? "Poné el precio de venta" : "Está bien así"}</span>;
   return <p className={`text-xs font-semibold ${a.tone === "bad" ? "text-rose-700" : "text-amber-800"}`} title={a.long}>{long ? a.long : a.short}</p>;
+}
+
+function Status({ r, data }: { r: BusinessData["margins"][number] & { missing: boolean }; data: BusinessData }) {
+  if (r.missing || r.channel_price == null) return <StatusPill missing={r.missing} noPrice food={null} target={30} profit={null} />;
+  const a = actionFor(r, data.margins, data.items, data.ingredients);
+  if (!a) return <span className="chip bg-emerald-50 text-emerald-800">Bien</span>;
+  return a.tone === "bad" ? <span className="chip bg-rose-100 text-rose-800">Pierde plata</span> : <span className="chip bg-amber-100 text-amber-800">Te deja poco</span>;
 }
 
 function Cell({ label, value, strong, bad }: { label: string; value: string; strong?: boolean; bad?: boolean }) {

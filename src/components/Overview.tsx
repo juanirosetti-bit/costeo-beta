@@ -26,7 +26,7 @@ export default function Overview({ businessId, data, goTo, reload }: { businessI
     const target = rows[0]?.target_food_cost_pct ?? 30;
     const avgFood = priced.length ? priced.reduce((s, r) => s + Number(r.food_cost_pct), 0) / priced.length : null;
     const avgProfit = priced.length ? priced.reduce((s, r) => s + Number(r.profit_per_unit ?? 0), 0) / priced.length : null;
-    const red = priced.filter((r) => actionFor(r, ok, data.items, data.ingredients));
+    const red = [...new Set(ok.filter((r) => actionFor(r, ok, data.items, data.ingredients)).map((r) => r.recipe_id))];
     const ranked = [...priced].sort((a, b) => Number(b.profit_per_unit) - Number(a.profit_per_unit));
 
     // Alerts across every channel
@@ -109,7 +109,7 @@ export default function Overview({ businessId, data, goTo, reload }: { businessI
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Kpi icon={Coins} label="Te queda por pedido" value={money(m.avgProfit)} tone={(m.avgProfit ?? 0) < 0 ? "bad" : "default"} hint={`promedio en ${channelName}, ya restado todo`} />
         <Kpi icon={Flame} label="Para revisar" value={String(m.red.length)} tone={m.red.length ? "bad" : "good"}
-          hint={`platos que pierden o dejan poco, de ${m.priced.length}`} />
+          hint={`platos que pierden o dejan poco en algún canal, de ${m.priced.length}`} />
         <Kpi icon={Gauge} label="Ingredientes sobre el precio" value={pct(m.avgFood == null ? null : Math.round(m.avgFood))} tone={foodTone}
           hint={<>de cada $100 que cobrás · objetivo {pct(m.target)}</>}>
           {m.avgFood != null && <Ring value={m.avgFood} target={m.target} />}
