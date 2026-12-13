@@ -1,2 +1,6 @@
-Poné acá las imágenes de la cinta (png, svg o webp, idealmente cuadradas y con fondo transparente).
-Después, en src/app/page.tsx, buscá LOGOS y agregá src: "/logos/archivo.png" al ítem que corresponda.
+Imágenes de la cinta de logos de la home.
+
+- Poné acá las imágenes (png, jpg, webp, svg o avif; mejor cuadradas y con fondo transparente).
+- Se administran en src/config/logos.config.ts: image, alt, enabled, grayscale (y opcional row y order).
+- Con autoInclude: true, una imagen suelta en esta carpeta aparece sola aunque no esté en el config.
+- La subcarpeta demo/ tiene imágenes genéricas que solo usa src/config/logos.demo.config.ts en desarrollo.
