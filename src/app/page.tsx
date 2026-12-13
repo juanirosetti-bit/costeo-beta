@@ -40,6 +40,38 @@ const VERSUS: { k: string; icon: LucideIcon; sheet: string; app: string }[] = [
   { k: "Qué hacer", icon: Lightbulb, sheet: "Te da un número. La decisión es tuya y a ojo.", app: "Te dice cuánto subir y en qué canal, o qué sacar de la promo." },
 ];
 
+/**
+ * Tarjetas de la cinta. Para poner una imagen: subila a public/logos/ y poné
+ * src: "/logos/archivo.png". Sin src se muestra la tarjeta de muestra "Tu local acá".
+ */
+type LogoItem = { name: string; src?: string; icon: LucideIcon; tint: string };
+const TINTS = ["bg-amber-100 text-amber-700", "bg-rose-100 text-rose-700", "bg-sky-100 text-sky-700", "bg-mint/25 text-forest", "bg-violet-100 text-violet-700"];
+const LOGOS: LogoItem[] = RUBROS.map(([name, icon], i) => ({ name, icon, tint: TINTS[i % TINTS.length] }));
+
+function LogoRow({ items, reverse = false }: { items: LogoItem[]; reverse?: boolean }) {
+  return (
+    <div className="marquee overflow-hidden">
+      <div className={`marquee-track flex w-max ${reverse ? "marquee-reverse" : ""}`}>
+        {[...items, ...items].map((l, i) => (
+          <div key={i} aria-hidden={i >= items.length} title={l.name}
+            className="mr-4 flex h-28 w-28 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-white p-3 text-center opacity-60 grayscale transition duration-300 hover:opacity-100 hover:grayscale-0 hover:shadow-md">
+            {l.src ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={l.src} alt={l.name} className="max-h-16 w-auto object-contain" />
+            ) : (
+              <>
+                <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${l.tint}`}><l.icon className="h-5 w-5" /></span>
+                <span className="text-[11px] font-bold leading-tight text-ink">Tu local acá</span>
+                <span className="-mt-1.5 text-[10px] leading-tight text-muted">{l.name}</span>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const TICKET_ROWS = [
   { n: "Doble cheddar", b: 2410, a: 1240 },
   { n: "Triple bacon", b: 1980, a: 310 },
@@ -109,19 +141,12 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Rubros en bucle */}
-      <section aria-label="Para qué locales sirve" className="border-b border-line bg-white py-7">
-        <p className="mb-5 text-center text-xs font-bold uppercase tracking-[0.18em] text-muted">Pensado para</p>
-        <div className="marquee overflow-hidden">
-          <div className="marquee-track flex w-max items-center">
-            {[...RUBROS, ...RUBROS].map(([name, Icon], i) => (
-              <span key={i} aria-hidden={i >= RUBROS.length}
-                className="mr-14 inline-flex shrink-0 items-center gap-2.5 text-forest/55 transition hover:text-forest">
-                <Icon className="h-7 w-7" strokeWidth={1.75} />
-                <span className="font-display text-xl font-extrabold tracking-tight">{name}</span>
-              </span>
-            ))}
-          </div>
+      {/* Cinta de locales: dos filas en bucle */}
+      <section aria-label="Locales" className="border-b border-line bg-white py-8">
+        <p className="mb-6 text-center text-xs font-bold uppercase tracking-[0.18em] text-muted">Pensado para locales como el tuyo</p>
+        <div className="space-y-4">
+          <LogoRow items={LOGOS.slice(0, 10)} />
+          <LogoRow items={LOGOS.slice(10)} reverse />
         </div>
       </section>
 

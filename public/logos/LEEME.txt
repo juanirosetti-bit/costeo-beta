@@ -1,0 +1,2 @@
+Poné acá las imágenes de la cinta (png, svg o webp, idealmente cuadradas y con fondo transparente).
+Después, en src/app/page.tsx, buscá LOGOS y agregá src: "/logos/archivo.png" al ítem que corresponda.
